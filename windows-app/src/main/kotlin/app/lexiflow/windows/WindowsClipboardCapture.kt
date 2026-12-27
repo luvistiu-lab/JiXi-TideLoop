@@ -1,6 +1,8 @@
 package app.lexiflow.windows
 
+import java.awt.Color
 import java.awt.FileDialog
+import java.awt.Font
 import java.awt.Frame
 import java.awt.Image
 import java.awt.Rectangle
@@ -8,6 +10,7 @@ import java.awt.Robot
 import java.awt.Toolkit
 import java.awt.datatransfer.DataFlavor
 import java.awt.image.BufferedImage
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.Base64
@@ -76,4 +79,39 @@ object WindowsClipboardCapture {
         val buf = ImageIO.read(File(dir, file)) ?: return@runCatching null
         bufferedToPayload(buf)
     }.getOrNull()
+
+    fun cropPngDataUrl(
+        bytes: ByteArray,
+        normLeft: Float,
+        normTop: Float,
+        normRight: Float,
+        normBottom: Float
+    ): String? = runCatching {
+        val src = ImageIO.read(ByteArrayInputStream(bytes)) ?: return null
+        val x = (normLeft * src.width).toInt().coerceIn(0, src.width - 1)
+        val y = (normTop * src.height).toInt().coerceIn(0, src.height - 1)
+        val w = ((normRight - normLeft) * src.width).toInt().coerceIn(1, src.width - x)
+        val h = ((normBottom - normTop) * src.height).toInt().coerceIn(1, src.height - y)
+        val sub = src.getSubimage(x, y, w, h)
+        bufferedToPayload(sub).dataUrl
+    }.getOrNull()
+
+    fun generateSampleKeynotePng(): ClipboardPayload.ImageBase64 {
+        val buf = BufferedImage(960, 300, BufferedImage.TYPE_INT_RGB)
+        val g = buf.createGraphics()
+        g.color = Color(0x1E, 0x2C, 0x38)
+        g.fillRect(0, 0, 960, 300)
+        g.color = Color(0xD9, 0x9B, 0x43)
+        g.font = Font("SansSerif", Font.BOLD, 18)
+        g.drawString("NORDIC DESIGN ENGINEERING KEYNOTE  [08:14]", 40, 56)
+        g.color = Color(0xF4, 0xEF, 0xE8)
+        g.font = Font("Serif", Font.BOLD, 30)
+        g.drawString("Deliberate iteration eliminates subtle bottlenecks", 40, 126)
+        g.drawString("and mitigates cognitive latency in daily workflows.", 40, 174)
+        g.color = Color(0xA7, 0xB8, 0xC6)
+        g.font = Font("SansSerif", Font.PLAIN, 21)
+        g.drawString("Pragmatic teams build resilient architecture with serene clarity.", 40, 238)
+        g.dispose()
+        return bufferedToPayload(buf)
+    }
 }

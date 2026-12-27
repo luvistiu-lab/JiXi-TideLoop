@@ -297,7 +297,7 @@ export const StudyStudio: React.FC<Props> = ({
             <button
               key={k}
               onClick={() => setMode(k)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold ${
                 mode === k ? 'btn-accent' : 'surface-subtle text-muted hover:opacity-85'
               }`}
             >
@@ -309,7 +309,7 @@ export const StudyStudio: React.FC<Props> = ({
         <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => setEnOnly((v) => !v)}
-            className={`px-2.5 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition ${
+            className={`px-2.5 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 ${
               enOnly ? 'btn-accent' : 'surface-subtle text-muted'
             }`}
             title="全英沉浸模式：隐藏中文释义直到点击显影 (快捷键 E)"
@@ -368,19 +368,19 @@ export const StudyStudio: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* Daily Progress Bar */}
-      <div className="surface-card rounded-2xl px-4 py-3 flex items-center gap-4">
-        <div className="text-xs font-semibold whitespace-nowrap">
+      {/* Daily Progress Bar removed on desktop because it lives inside the left Archway Tide card */}
+      <div className="lg:hidden surface-card rounded-2xl px-4 py-2.5 flex items-center gap-3">
+        <div className="text-[11px] font-semibold whitespace-nowrap">
           今日目标 <span className="tabular-nums text-[var(--accent)]">{state.discipline.reviewedToday} / {state.discipline.dailyGoal}</span>
         </div>
-        <div className="flex-1 h-2 rounded-full bg-[var(--bg-subtle)] overflow-hidden">
+        <div className="flex-1 h-1.5 rounded-full bg-[var(--bg-subtle)] overflow-hidden">
           <div
             className="h-full rounded-full transition-all duration-300"
             style={{ width: `${goalPct}%`, backgroundColor: 'var(--accent)' }}
           />
         </div>
-        <div className="text-xs text-muted tabular-nums whitespace-nowrap">
-          待学/待复习 <strong className="text-[var(--text-primary)]">{dueCards.length}</strong> 词
+        <div className="text-[11px] text-muted tabular-nums whitespace-nowrap">
+          待复习 <strong className="text-[var(--text-primary)]">{dueCards.length}</strong>
         </div>
       </div>
 
@@ -433,7 +433,7 @@ export const StudyStudio: React.FC<Props> = ({
         </div>
       ) : (
         /* Active Study Card */
-        <div className="surface-card rounded-3xl p-5 sm:p-8 max-w-3xl w-full mx-auto flex flex-col gap-5 shadow-sm">
+        <div className="surface-card rounded-3xl p-6 sm:p-9 max-w-[780px] w-full mx-auto flex flex-col gap-5">
           {/* Card Header Meta */}
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-2">
@@ -480,7 +480,7 @@ export const StudyStudio: React.FC<Props> = ({
             newStep === 0 ? (
               <div className="text-center py-4 flex flex-col items-center gap-4 fade-in">
                 <div>
-                  <h2 className="text-3xl sm:text-4xl font-bold tracking-tight">{currentCard.word}</h2>
+                  <h2 className="font-editorial text-4xl sm:text-[46px] font-bold tracking-tight">{currentCard.word}</h2>
                   <div className="flex items-center justify-center gap-2 mt-2">
                     <span className="text-sm font-mono text-muted">{currentCard.phonetic}</span>
                     {currentCard.pos && <span className="text-xs px-2 py-0.5 rounded surface-subtle">{currentCard.pos}</span>}
@@ -505,7 +505,7 @@ export const StudyStudio: React.FC<Props> = ({
                   <p className="text-xs text-muted italic max-w-lg">EN: {currentCard.meaningEn}</p>
                 )}
 
-                <div className="surface-subtle rounded-2xl p-4 w-full max-w-xl text-left">
+                <div className="alcove-quote rounded-2xl p-4 sm:p-5 w-full max-w-xl text-left">
                   <p className="text-sm leading-relaxed">{renderHighlightedSentence(currentCard.sentence, currentCard.word)}</p>
                   {(!enOnly || peekZh) && currentCard.sentenceZh && (
                     <p className="text-xs text-muted mt-2">{currentCard.sentenceZh}</p>
@@ -570,7 +570,7 @@ export const StudyStudio: React.FC<Props> = ({
             <div className="py-2 flex flex-col gap-5">
               {mode === 'card' && (
                 <div className="text-center my-3">
-                  <h2 className="text-3xl sm:text-4xl font-bold tracking-tight">{currentCard.word}</h2>
+                  <h2 className="font-editorial text-4xl sm:text-[46px] font-bold tracking-tight">{currentCard.word}</h2>
                   <div className="flex items-center justify-center gap-2 mt-2">
                     <span className="text-sm font-mono text-muted">{currentCard.phonetic}</span>
                     <button
@@ -755,22 +755,22 @@ export const StudyStudio: React.FC<Props> = ({
                   </div>
 
                   {previews && (
-                    <div className="grid grid-cols-4 gap-2">
+                    <div className="grid grid-cols-4 gap-2.5">
                       {(
                         [
-                          [1, '1 忘记', 'border-red-500/30 bg-red-500/10 text-red-600 hover:bg-red-500/20'],
-                          [2, '2 困难', 'border-amber-500/30 bg-amber-500/10 text-amber-600 hover:bg-amber-500/20'],
-                          [3, '3 良好', 'border-teal-500/30 bg-teal-500/10 text-teal-700 hover:bg-teal-500/20'],
-                          [4, '4 轻松', 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20'],
+                          [1, '1 · 遗忘退潮', 'bg-[#C48A3A] text-white hover:opacity-92'],
+                          [2, '2 · 印象吃力', 'bg-[#8A7968] text-white hover:opacity-92'],
+                          [3, '3 · 稳固涨潮', 'bg-[#7C96A8] text-white hover:opacity-92'],
+                          [4, '4 · 轻盈满潮', 'bg-[#465B6B] text-white hover:opacity-92'],
                         ] as [1 | 2 | 3 | 4, string, string][]
                       ).map(([r, label, cls]) => (
                         <button
                           key={r}
                           onClick={() => onRateCard(currentCard, r, mode, Date.now() - cardStartRef.current)}
-                          className={`rounded-xl py-2.5 px-2 border transition flex flex-col items-center ${cls}`}
+                          className={`rounded-2xl py-3 px-2 transition flex flex-col items-center shadow-xs ${cls}`}
                         >
-                          <span className="text-xs font-bold">{label}</span>
-                          <span className="text-[10px] opacity-80 mt-0.5 tabular-nums">{previews[r]}</span>
+                          <span className="text-[11px] sm:text-xs font-semibold">{label}</span>
+                          <span className="text-[10px] opacity-85 mt-0.5 tabular-nums">{previews[r]}</span>
                         </button>
                       ))}
                     </div>

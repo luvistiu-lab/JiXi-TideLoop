@@ -2,57 +2,83 @@
 
 :root {
   --bg-page: #F4EFE8;
+  --bg-rail: #EBE2D6;
   --bg-card: #FAF7F2;
+  --bg-well: #EFE7DC;
   --bg-subtle: #E7D8C9;
   --border-color: #DDD0C0;
   --text-primary: #465B6B;
   --text-secondary: #6B7D8C;
   --accent: #7C96A8;
-  --accent-hover: #465B6B;
-  --accent-soft: #E3EAEF;
+  --accent-deep: #465B6B;
+  --accent-hover: #3B4E5C;
+  --accent-soft: #E2E9EE;
   --danger: #B84A39;
   --success: #467A6E;
+  --success-soft: #E1EFEA;
   --warn: #C48A3A;
+  --warn-soft: #F5E9D6;
+  --arch-outer: #E6D7C6;
+  --arch-inner: #F4EDE4;
+  --shadow-card: 0 10px 30px -14px rgba(70, 91, 107, 0.14), 0 1px 2px rgba(70, 91, 107, 0.05);
 }
 
 [data-theme="forest"] {
   --bg-page: #F2F3EE;
+  --bg-rail: #E7EAE2;
   --bg-card: #FAFBF8;
-  --bg-subtle: #E4E8DF;
-  --border-color: #D2D9CC;
+  --bg-well: #EBEEE6;
+  --bg-subtle: #E2E6DC;
+  --border-color: #D0D7C9;
   --text-primary: #33473C;
   --text-secondary: #5B6F63;
   --accent: #5C7C6D;
-  --accent-hover: #3F5B4E;
-  --accent-soft: #E0EAE4;
+  --accent-deep: #365043;
+  --accent-hover: #2C4136;
+  --accent-soft: #DDE7E1;
+  --arch-outer: #DFDCD0;
+  --arch-inner: #EDECE3;
 }
 
 [data-theme="parchment"] {
-  --bg-page: #F4EFE8;
-  --bg-card: #FCF9F4;
-  --bg-subtle: #E7D8C9;
-  --border-color: #D9C6B2;
+  --bg-page: #F4EFE6;
+  --bg-rail: #EADFCC;
+  --bg-card: #FCF9F3;
+  --bg-well: #EEE5D5;
+  --bg-subtle: #E6D8C5;
+  --border-color: #D7C4AD;
   --text-primary: #465B6B;
   --text-secondary: #6B7D8C;
   --accent: #C48A3A;
-  --accent-hover: #9E6C27;
-  --accent-soft: #F5E9D6;
+  --accent-deep: #8C5D1E;
+  --accent-hover: #734A15;
+  --accent-soft: #F4E6D0;
+  --arch-outer: #E5D4BE;
+  --arch-inner: #F3E9DA;
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg-page: #1A232B;
-  --bg-card: #222E38;
-  --bg-subtle: #2B3945;
-  --border-color: #364756;
+  --bg-page: #172027;
+  --bg-rail: #1C2730;
+  --bg-card: #212E38;
+  --bg-well: #1A252E;
+  --bg-subtle: #283743;
+  --border-color: #344655;
   --text-primary: #F4EFE8;
-  --text-secondary: #A8BAC9;
-  --accent: #7C96A8;
-  --accent-hover: #97B0C1;
-  --accent-soft: #2B3D4B;
+  --text-secondary: #A7B8C6;
+  --accent: #88A4B8;
+  --accent-deep: #2E4759;
+  --accent-hover: #3B5A70;
+  --accent-soft: #293B49;
   --danger: #E07A68;
   --success: #66B2A0;
-  --warn: #D69B4B;
+  --success-soft: #1E3732;
+  --warn: #D99B43;
+  --warn-soft: #3A2F1E;
+  --arch-outer: #30404D;
+  --arch-inner: #212D37;
+  --shadow-card: 0 12px 32px -16px rgba(0, 0, 0, 0.45);
 }
 
 * {
@@ -64,18 +90,49 @@ body {
   min-height: 100vh;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", sans-serif;
   background-color: var(--bg-page);
+  background-image: radial-gradient(circle at 82% 8%, rgba(231, 216, 201, 0.35), transparent 46%);
   color: var(--text-primary);
-  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+[data-theme="dark"] body,
+body[data-theme="dark"] {
+  background-color: #172027;
+  background-image: radial-gradient(circle at 82% 8%, rgba(124, 150, 168, 0.10), transparent 44%);
+  color: #F4EFE8;
+}
+
+.font-editorial {
+  font-family: Georgia, "Cambria", "Iowan Old Style", "Times New Roman", "Songti SC", serif;
+}
+
+.surface-rail {
+  background-color: var(--bg-rail);
+  border-color: var(--border-color);
 }
 
 .surface-card {
   background-color: var(--bg-card);
   border: 1px solid var(--border-color);
+  box-shadow: var(--shadow-card);
+  color: var(--text-primary);
+}
+
+.surface-well {
+  background-color: var(--bg-well);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
 }
 
 .surface-subtle {
   background-color: var(--bg-subtle);
   border: 1px solid var(--border-color);
+  color: var(--text-primary);
+}
+
+.alcove-quote {
+  background-color: var(--bg-well);
+  border: 1px solid var(--border-color);
+  border-left: 4px solid var(--accent);
 }
 
 .text-muted {
@@ -91,11 +148,11 @@ select {
 input::placeholder,
 textarea::placeholder {
   color: var(--text-secondary) !important;
-  opacity: 0.8 !important;
+  opacity: 0.78 !important;
 }
 
 .btn-accent {
-  background-color: var(--accent);
+  background-color: var(--accent-deep);
   color: #ffffff;
 }
 
@@ -115,16 +172,16 @@ textarea::placeholder {
 .highlight-word {
   background-color: var(--accent-soft);
   color: var(--text-primary);
-  padding: 0.08rem 0.38rem;
+  padding: 0.06rem 0.4rem;
   border-radius: 0.35rem;
   font-weight: 600;
 }
 
 .fade-in {
-  animation: fadeIn 0.2s ease-out;
+  animation: fadeIn 0.22s ease-out;
 }
 
 @keyframes fadeIn {
-  from { opacity: 0; transform: translateY(4px); }
+  from { opacity: 0; transform: translateY(5px); }
   to { opacity: 1; transform: translateY(0); }
 }

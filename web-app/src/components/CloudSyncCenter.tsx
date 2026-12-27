@@ -116,7 +116,7 @@ export const CloudSyncCenter: React.FC<Props> = ({
             <h3 className="font-bold text-sm">手机 / 平板扫码即连 (PWA 跨端)</h3>
           </div>
           <p className="text-xs text-muted leading-relaxed">
-            确保手机与电脑处于同一 Wi-Fi 下，用手机相机或微信扫描下方二维码即可打开完整版 LexiFlow，并在浏览器菜单选择「添加到主屏幕」作为原生 App 使用。
+            确保手机与电脑处于同一 Wi-Fi 下，用手机相机或微信扫描下方二维码即可打开完整版 记汐 TideLoop，并在浏览器菜单选择「添加到主屏幕」作为原生 App 使用。
           </p>
           <div className="flex flex-col sm:flex-row items-center gap-4 surface-subtle rounded-2xl p-4">
             {qrDataUrl && <img src={qrDataUrl} alt="LAN QR" className="w-36 h-36 rounded-xl bg-white p-1.5 shrink-0" />}
@@ -144,7 +144,7 @@ export const CloudSyncCenter: React.FC<Props> = ({
         <div className="lg:col-span-7 surface-card rounded-2xl p-5 flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-bold text-sm flex items-center gap-2">
-              <Cloud className="w-4 h-4 text-[var(--accent)]" /> LexiFlow 实时云端增量同步
+              <Cloud className="w-4 h-4 text-[var(--accent)]" /> 记汐 TideLoop 实时云端增量同步
             </h3>
             <span className={`text-[11px] px-2.5 py-1 rounded-full font-semibold inline-flex items-center gap-1 ${
               wsConnected ? 'bg-emerald-500/15 text-emerald-600' : 'surface-subtle text-muted'
@@ -240,7 +240,7 @@ export const CloudSyncCenter: React.FC<Props> = ({
               <input
                 value={syncMeta.webdavUrl}
                 onChange={(e) => onUpdateSyncMeta({ webdavUrl: e.target.value })}
-                placeholder="https://dav.jianguoyun.com/dav/LexiFlow"
+                placeholder="https://dav.jianguoyun.com/dav/TideLoop"
                 className="surface-card rounded-lg px-2.5 py-1.5 text-[11px] outline-none"
               />
               <div className="grid grid-cols-2 gap-1.5">

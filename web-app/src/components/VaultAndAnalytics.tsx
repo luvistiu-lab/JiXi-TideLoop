@@ -198,7 +198,7 @@ export const VaultAndAnalytics: React.FC<Props> = ({
           <button
             onClick={() => {
               const tsv = activeCards.map((c) => `${c.word}\t${c.phonetic || ''}\t${c.meaning}\t${c.sentence || ''}`).join('\n');
-              downloadFile(tsv, 'lexiflow_anki.tsv', 'text/plain;charset=utf-8');
+              downloadFile(tsv, 'tideloop_anki.tsv', 'text/plain;charset=utf-8');
               showToast('已导出 Anki 制表符词库', 'success');
             }}
             className="surface-card px-3 py-2 rounded-xl text-xs font-medium inline-flex items-center gap-1"
@@ -207,7 +207,7 @@ export const VaultAndAnalytics: React.FC<Props> = ({
           </button>
           <button
             onClick={() => {
-              downloadFile(JSON.stringify(state, null, 2), 'lexiflow_v2_backup.json', 'application/json');
+              downloadFile(JSON.stringify(state, null, 2), 'tideloop_v2_backup.json', 'application/json');
               showToast('已导出完整 JSON 备份', 'success');
             }}
             className="surface-card px-3 py-2 rounded-xl text-xs font-medium inline-flex items-center gap-1"

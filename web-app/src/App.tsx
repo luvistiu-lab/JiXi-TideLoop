@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Activity, BookOpen, Brain, Cloud, Coins, Flame, Headphones, Heart,
-  Moon, ScanLine, ShieldAlert, Sun
+  Activity, BookOpen, Brain, Cloud, Coins, Flame, Headphones,
+  Moon, RefreshCw, ScanLine, ShieldAlert, Sun
 } from 'lucide-react';
 import {
   AiConfig, AppState, AssessmentResult, MediaSource, StudyMode, SyncMeta,
@@ -10,6 +10,7 @@ import {
 import { createInitialSeedState } from './data/offlineSeed';
 import { scheduleCardFsrs5 } from './lib/fsrs';
 import { apiJson, resolveServerBase, runServerBidirectionalSync } from './lib/api';
+import { ArchTideGauge } from './components/ArchTideGauge';
 import { StudyStudio } from './components/StudyStudio';
 import { CaptureHub } from './components/CaptureHub';
 import { ImmersiveTheater } from './components/ImmersiveTheater';
@@ -82,7 +83,9 @@ export default function App() {
   }, [syncMeta]);
 
   useEffect(() => {
-    document.body.setAttribute('data-theme', state.discipline.theme || 'default');
+    const t = state.discipline.theme || 'default';
+    document.documentElement.setAttribute('data-theme', t);
+    document.body.setAttribute('data-theme', t);
   }, [state.discipline.theme]);
 
   const handleSyncNow = useCallback(async () => {
@@ -337,22 +340,44 @@ export default function App() {
   );
 
   const dueCount = state.cards.filter((c) => !c.deletedAtMs && c.dueAtMs <= Date.now()).length;
+  const activeCount = state.cards.filter((c) => !c.deletedAtMs).length;
   const overdueCount = state.cards.filter((c) => !c.deletedAtMs && c.dueAtMs < Date.now() - 6 * 3600 * 1000).length;
   const tideLevel = Math.round((state.discipline.hp / Math.max(1, state.discipline.maxHp)) * 100);
   const tideLabel = tideLevel >= 75 ? '满潮澎湃' : tideLevel >= 35 ? '平潮稳进' : tideLevel > 0 ? '退潮预警' : '退潮搁浅';
+  const goalPct = Math.min(100, Math.round((state.discipline.reviewedToday / Math.max(1, state.discipline.dailyGoal)) * 100));
+
+  const navItems: [TabKey, string, string, any, number][] = [
+    ['study', '沉浸学习', '学习', Headphones, dueCount],
+    ['capture', '智能采集', '采集', ScanLine, 0],
+    ['theater', '视听剧场', '剧场', BookOpen, 0],
+    ['assess', '水平评估', '评估', Brain, 0],
+    ['vault', '词库与曲线', '词库', Activity, 0],
+    ['sync', '多端与设置', '设置', Cloud, 0],
+  ];
+  const currentNavLabel = navItems.find((n) => n[0] === activeTab)?.[1] || '沉浸学习';
+
+  const toggleTheme = () =>
+    setState((p) => ({
+      ...p,
+      discipline: {
+        ...p.discipline,
+        theme: p.discipline.theme === 'dark' ? 'default' : 'dark',
+        updatedAtMs: Date.now(),
+      },
+    }));
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-screen flex flex-col lg:flex-row">
       {/* Toasts */}
-      <div className="fixed bottom-4 right-4 z-[80] flex flex-col gap-2 max-w-sm pointer-events-none">
+      <div className="fixed bottom-20 lg:bottom-5 right-5 z-[80] flex flex-col gap-2 max-w-sm pointer-events-none">
         {toasts.map((t) => {
           const border =
             t.type === 'success'
-              ? 'border-emerald-500'
+              ? 'border-[#467A6E]'
               : t.type === 'warn'
-              ? 'border-amber-500'
+              ? 'border-[#C48A3A]'
               : t.type === 'danger'
-              ? 'border-red-500'
+              ? 'border-[#B84A39]'
               : 'border-[var(--accent)]';
           return (
             <div
@@ -378,7 +403,7 @@ export default function App() {
                 <p className="text-xs text-muted">潮位退至礁石线，完成 3 次涨潮复习即可回升至 50% 半潮位</p>
               </div>
             </div>
-            <div className="surface-subtle rounded-xl p-3 flex justify-between text-xs font-bold mb-4">
+            <div className="surface-well rounded-xl p-3 flex justify-between text-xs font-bold mb-4">
               <span>涨潮清偿进度</span>
               <span>{state.discipline.penaltyDone} / 3</span>
             </div>
@@ -392,98 +417,81 @@ export default function App() {
         </div>
       )}
 
-      {/* Main Shell */}
-      <div className="max-w-7xl w-full mx-auto px-3 sm:px-6 py-3 sm:py-5 flex flex-col gap-4 flex-1">
-        {/* Top Header */}
-        <header className="surface-card rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+      {/* DESKTOP LEFT ARCHITECTURAL SIDEBAR (1:1 parity with Windows Compose Desktop) */}
+      <aside className="hidden lg:flex lg:flex-col w-[262px] shrink-0 surface-rail border-r p-5 gap-4 lg:sticky lg:top-0 lg:h-screen">
+        {/* Brand Lockup + Theme Toggle */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
             <img src="/icon-192.png" alt="记汐 TideLoop" className="w-10 h-10 rounded-xl shrink-0 shadow-sm" />
             <div>
-              <div className="flex items-center gap-2">
-                <h1 className="font-bold text-base sm:text-lg leading-none">记汐 TideLoop</h1>
-                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full badge-accent">
-                  {state.profile.cefrLevel} · {state.profile.estimatedVocab}词
-                </span>
-              </div>
-              <p className="text-[11px] text-muted mt-0.5 hidden sm:block">
-                北欧极简潮汐记忆工作台 · OCR 截图提词 · YouTube/外刊智能筛选 · FSRS-5 记忆曲线
+              <h1 className="font-editorial font-bold text-base leading-tight">记汐 TideLoop</h1>
+              <p className="text-[10px] text-muted mt-0.5 tabular-nums">
+                {state.profile.cefrLevel} · {state.profile.estimatedVocab} 词
               </p>
             </div>
           </div>
+          <button
+            onClick={toggleTheme}
+            className="surface-card p-2 rounded-full hover:opacity-85 transition"
+            title="切换暖砂日光 / 暗夜深汐"
+          >
+            {state.discipline.theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+          </button>
+        </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
-            <div
-              className={`rounded-xl px-2.5 py-1.5 flex items-center gap-1.5 text-xs font-semibold tabular-nums border ${
-                tideLevel < 35 ? 'bg-[#F5E9D6] border-[#C48A3A]/50 text-[#C48A3A]' : 'surface-subtle border-transparent'
-              }`}
-              title="潮汐水位（答错或逾期将退潮，连击与达标涨潮）"
-            >
-              <div className="flex items-end gap-0.5 h-3.5">
-                {[25, 50, 75, 95].map((th, i) => (
-                  <span
-                    key={th}
-                    className="w-1 rounded-xs transition-all"
-                    style={{
-                      height: `${5 + i * 2.5}px`,
-                      backgroundColor: tideLevel >= th ? (tideLevel < 35 ? '#C48A3A' : '#7C96A8') : '#DDD0C0',
-                    }}
-                  />
-                ))}
+        {/* Signature #10 Architectural Archway Tide Gauge Card */}
+        <div className="surface-card rounded-2xl p-3.5 flex flex-col gap-3">
+          <div className="flex items-center gap-3">
+            <ArchTideGauge percent={tideLevel} size={64} />
+            <div className="min-w-0">
+              <div className={`text-xs font-bold ${tideLevel < 35 ? 'text-[#C48A3A]' : 'text-[var(--text-primary)]'}`}>
+                {tideLabel}
               </div>
-              <span>{tideLabel} {tideLevel}%</span>
+              <div className="font-editorial text-2xl font-bold leading-tight tabular-nums">
+                {tideLevel}%
+              </div>
+              <div className="flex items-center gap-2 text-[10px] text-muted mt-0.5 tabular-nums">
+                <span className="inline-flex items-center gap-0.5">
+                  <Flame className="w-3 h-3 text-[#C48A3A]" /> {state.discipline.streak}天
+                </span>
+                <span className="inline-flex items-center gap-0.5">
+                  <Coins className="w-3 h-3 text-[var(--accent)]" /> {state.discipline.coins}币
+                </span>
+              </div>
             </div>
-            <div className="surface-subtle rounded-xl px-2.5 py-1.5 flex items-center gap-1.5 text-xs font-semibold tabular-nums" title="连续涨潮天数">
-              <Flame className="w-3.5 h-3.5 text-[#C48A3A]" />
-              <span>连汐 {state.discipline.streak}天</span>
-            </div>
-            <div className="surface-subtle rounded-xl px-2.5 py-1.5 flex items-center gap-1.5 text-xs font-semibold tabular-nums" title="潮汐贝币">
-              <Coins className="w-3.5 h-3.5 text-[#465B6B]" />
-              <span>{state.discipline.coins} 贝币</span>
-            </div>
-            <button
-              onClick={() =>
-                setState((p) => ({
-                  ...p,
-                  discipline: {
-                    ...p.discipline,
-                    theme: p.discipline.theme === 'dark' ? 'default' : 'dark',
-                    updatedAtMs: Date.now(),
-                  },
-                }))
-              }
-              className="surface-subtle p-2 rounded-xl hover:opacity-80"
-              title="切换暗色/亮色"
-            >
-              {state.discipline.theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-            </button>
           </div>
-        </header>
+          <div className="flex flex-col gap-1">
+            <div className="flex justify-between text-[10px]">
+              <span className="text-muted">今日目标</span>
+              <span className="font-mono tabular-nums">{state.discipline.reviewedToday} / {state.discipline.dailyGoal}</span>
+            </div>
+            <div className="h-1.5 rounded-full bg-[var(--bg-subtle)] overflow-hidden">
+              <div
+                className="h-full rounded-full transition-all duration-300"
+                style={{ width: `${goalPct}%`, backgroundColor: 'var(--accent)' }}
+              />
+            </div>
+          </div>
+        </div>
 
-        {/* 6-Tab Navigation */}
-        <nav className="surface-card rounded-2xl p-1.5 grid grid-cols-3 sm:grid-cols-6 gap-1">
-          {(
-            [
-              ['study', '沉浸学习', Headphones, dueCount],
-              ['capture', '智能采集', ScanLine, 0],
-              ['theater', '视听剧场', BookOpen, 0],
-              ['assess', '水平评估', Brain, 0],
-              ['vault', '词库曲线', Activity, 0],
-              ['sync', '多端云同步', Cloud, 0],
-            ] as [TabKey, string, any, number][]
-          ).map(([key, label, Icon, badge]) => {
+        {/* Unified 6-Item Navigation Rail */}
+        <nav className="flex flex-col gap-1 flex-1">
+          {navItems.map(([key, label, , Icon, badge]) => {
             const act = activeTab === key;
             return (
               <button
                 key={key}
                 onClick={() => setActiveTab(key)}
-                className={`flex items-center justify-center gap-1 py-2 px-1.5 rounded-xl text-[11px] sm:text-xs font-semibold transition whitespace-nowrap ${
-                  act ? 'btn-accent' : 'text-muted hover:opacity-85'
+                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-[13px] font-medium transition ${
+                  act ? 'btn-accent font-semibold shadow-sm' : 'hover:bg-black/5 dark:hover:bg-white/5'
                 }`}
               >
-                <Icon className="w-3.5 h-3.5 shrink-0" />
-                <span>{label}</span>
+                <span className="flex items-center gap-2.5">
+                  <Icon className={`w-[18px] h-[18px] ${act ? 'text-white' : 'text-muted'}`} />
+                  <span>{label}</span>
+                </span>
                 {badge > 0 && (
-                  <span className={`text-[10px] px-1.5 py-0.2 rounded-full tabular-nums ${act ? 'bg-white/25' : 'badge-accent'}`}>
+                  <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold tabular-nums ${act ? 'bg-white/25 text-white' : 'badge-accent'}`}>
                     {badge}
                   </span>
                 )}
@@ -492,15 +500,70 @@ export default function App() {
           })}
         </nav>
 
+        {/* Bottom Cloud Sync Dock */}
+        <button
+          onClick={() => (syncMeta.token ? handleSyncNow() : setActiveTab('sync'))}
+          className="surface-card rounded-xl px-3 py-2.5 flex items-center justify-between text-left hover:opacity-90"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <span className={`w-2 h-2 rounded-full shrink-0 ${syncMeta.token ? 'bg-[#467A6E]' : 'bg-[#C48A3A]'}`} />
+            <div className="min-w-0">
+              <div className="text-[11px] font-semibold truncate">{syncMeta.token ? syncMeta.username : '未连接云端'}</div>
+              <div className="text-[10px] text-muted tabular-nums">
+                {syncMeta.token ? (wsConnected ? `实时在线 · #${syncMeta.cursor}` : `游标 #${syncMeta.cursor}`) : '点击登录同步'}
+              </div>
+            </div>
+          </div>
+          <RefreshCw className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
+        </button>
+      </aside>
+
+      {/* MOBILE TOP COMPACT ARCH HEADER (< 1024px, matching Android Native) */}
+      <header className="lg:hidden px-3.5 pt-3 pb-1">
+        <div className="surface-card rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <ArchTideGauge percent={tideLevel} size={38} />
+            <div>
+              <div className="font-editorial font-bold text-sm leading-tight">记汐 TideLoop</div>
+              <div className="text-[10px] text-muted tabular-nums">
+                {state.profile.cefrLevel} · 待复习 {dueCount} · 连汐 {state.discipline.streak}天
+              </div>
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span className={`text-[11px] px-2.5 py-1 rounded-lg font-bold tabular-nums ${tideLevel < 35 ? 'bg-[#F5E9D6] text-[#C48A3A]' : 'badge-accent'}`}>
+              {tideLevel}%
+            </span>
+            <button onClick={toggleTheme} className="surface-well p-1.5 rounded-full">
+              {state.discipline.theme === 'dark' ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* RIGHT COURTYARD MAIN STAGE */}
+      <main className="flex-1 min-w-0 px-3.5 sm:px-6 lg:px-8 py-3 lg:py-6 pb-20 lg:pb-8 flex flex-col gap-3.5">
+        {/* Desktop Workspace Header */}
+        <div className="hidden lg:flex items-center justify-between">
+          <div>
+            <h2 className="font-editorial text-2xl font-bold leading-tight">{currentNavLabel}</h2>
+            <p className="text-[11px] text-muted mt-0.5">Web 独立工作台 · 实时增量云同步 · 跨端一致体验</p>
+          </div>
+          <div className="flex items-center gap-2 text-[11px] font-semibold tabular-nums">
+            <span className="badge-accent px-2.5 py-1 rounded-lg">待复习 {dueCount}</span>
+            <span className="surface-subtle px-2.5 py-1 rounded-lg">词库 {activeCount}</span>
+          </div>
+        </div>
+
         {overdueCount > 0 && (
-          <div className="rounded-2xl px-4 py-2.5 border border-[#C48A3A]/50 bg-[#F5E9D6] text-[#465B6B] flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="rounded-xl px-4 py-2 border border-[var(--warn)]/50 bg-[var(--warn-soft)] text-[var(--text-primary)] flex flex-wrap items-center justify-between gap-2 text-xs">
             <span>
-              <strong className="text-[#C48A3A]">退潮预警：</strong>
-              有 <strong>{overdueCount}</strong> 个词条已逾期超过 6 小时，记忆潮位正在回落，完成复习即可涨潮回稳。
+              <strong className="text-[var(--warn)]">退潮预警：</strong>
+              有 <strong>{overdueCount}</strong> 个词条逾期超 6 小时，完成复习即可涨潮回稳。
             </span>
             {activeTab !== 'study' && (
               <button onClick={() => setActiveTab('study')} className="px-2.5 py-1 rounded-lg bg-[#C48A3A] text-white font-semibold text-[11px]">
-                立即涨潮复习
+                去复习 →
               </button>
             )}
           </div>
@@ -686,7 +749,27 @@ export default function App() {
             showToast={showToast}
           />
         )}
-      </div>
+      </main>
+
+      {/* MOBILE BOTTOM 6-ICON VECTOR NAV BAR (< 1024px, 1:1 parity with Android Compose) */}
+      <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 surface-rail border-t px-1 py-1.5 grid grid-cols-6 gap-0.5">
+        {navItems.map(([key, label, shortLabel, Icon]) => {
+          const act = activeTab === key;
+          return (
+            <button
+              key={key}
+              onClick={() => setActiveTab(key)}
+              aria-label={label}
+              className={`flex flex-col items-center justify-center py-1 rounded-xl transition ${
+                act ? 'badge-accent font-bold' : 'text-muted'
+              }`}
+            >
+              <Icon className="w-[18px] h-[18px]" />
+              <span className="text-[10px] mt-0.5">{shortLabel}</span>
+            </button>
+          );
+        })}
+      </nav>
     </div>
   );
 }
