@@ -30,7 +30,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: JiXi-TideLoop-Windows-Installer
-          path: windows-app/build/compose/binaries/main/**/*.{msi,exe}
+          if-no-files-found: error
+          path: |
+            windows-app/build/compose/binaries/main/**/*.msi
+            windows-app/build/compose/binaries/main/**/*.exe
 
   build-android-apk:
     runs-on: ubuntu-latest
