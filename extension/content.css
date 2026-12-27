@@ -1,0 +1,49 @@
+.tideloop-ext-pill {
+  position: fixed;
+  right: 20px;
+  bottom: 84px;
+  z-index: 2147483640;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+}
+.tideloop-ext-btn {
+  padding: 9px 14px;
+  border-radius: 12px;
+  border: 1px solid #DDD0C0;
+  background: #7C96A8;
+  color: #FAF7F2;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(70, 91, 107, 0.25);
+}
+.tideloop-ext-btn:hover {
+  background: #465B6B;
+}
+.tideloop-ext-toast {
+  background: #FAF7F2;
+  color: #465B6B;
+  border: 1px solid #DDD0C0;
+  border-left: 4px solid #7C96A8;
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 12px;
+  box-shadow: 0 8px 24px rgba(70, 91, 107, 0.2);
+}
+.tideloop-tip-bubble {
+  position: absolute;
+  z-index: 2147483645;
+  max-width: 300px;
+  background: #FAF7F2;
+  color: #465B6B;
+  border: 1px solid #DDD0C0;
+  border-radius: 14px;
+  padding: 10px 12px;
+  box-shadow: 0 12px 30px rgba(70, 91, 107, 0.22);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+  font-size: 12px;
+  line-height: 1.45;
+}

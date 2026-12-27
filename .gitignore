@@ -1,0 +1,14 @@
+.gradle/
+**/build/
+!gradle/wrapper/gradle-wrapper.jar
+local.properties
+sync-server/.venv/
+sync-server/*.sqlite3*
+sync-server/.tts_cache/
+sync-server/__pycache__/
+sync-server/app/__pycache__/
+sync-server/tests/__pycache__/
+web-app/node_modules/
+*.iml
+.idea/
+.DS_Store
