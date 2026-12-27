@@ -275,7 +275,7 @@ def serve_manifest():
 def serve_sw():
     p = os.path.join(WEB_DIST_DIR, "sw.js")
     if os.path.exists(p):
-        return FileResponse(p, media_type="application/javascript")
+        return FileResponse(p, media_type="application/javascript", headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
     raise HTTPException(status_code=404, detail="SW not found")
 
 
@@ -287,14 +287,54 @@ def serve_icon():
     raise HTTPException(status_code=404, detail="Icon not found")
 
 
+@app.get("/favicon.ico")
+def serve_favicon_ico():
+    p = os.path.join(WEB_DIST_DIR, "favicon.ico")
+    if os.path.exists(p):
+        return FileResponse(p, media_type="image/x-icon")
+    raise HTTPException(status_code=404, detail="Favicon not found")
+
+
+@app.get("/favicon-32x32.png")
+def serve_favicon_32():
+    p = os.path.join(WEB_DIST_DIR, "favicon-32x32.png")
+    if os.path.exists(p):
+        return FileResponse(p, media_type="image/png")
+    raise HTTPException(status_code=404, detail="Icon not found")
+
+
+@app.get("/apple-touch-icon.png")
+def serve_apple_icon():
+    p = os.path.join(WEB_DIST_DIR, "apple-touch-icon.png")
+    if os.path.exists(p):
+        return FileResponse(p, media_type="image/png")
+    raise HTTPException(status_code=404, detail="Icon not found")
+
+
+@app.get("/icon-192.png")
+def serve_icon_192():
+    p = os.path.join(WEB_DIST_DIR, "icon-192.png")
+    if os.path.exists(p):
+        return FileResponse(p, media_type="image/png")
+    raise HTTPException(status_code=404, detail="Icon not found")
+
+
+@app.get("/icon-512.png")
+def serve_icon_512():
+    p = os.path.join(WEB_DIST_DIR, "icon-512.png")
+    if os.path.exists(p):
+        return FileResponse(p, media_type="image/png")
+    raise HTTPException(status_code=404, detail="Icon not found")
+
+
 @app.get("/", response_class=HTMLResponse)
 def serve_web_app():
     dist_idx = os.path.join(WEB_DIST_DIR, "index.html")
     if os.path.exists(dist_idx):
-        return FileResponse(dist_idx, media_type="text/html")
+        return FileResponse(dist_idx, media_type="text/html", headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
     if os.path.exists(WEB_FALLBACK_HTML):
         return FileResponse(WEB_FALLBACK_HTML, media_type="text/html")
-    return HTMLResponse("<h1>LexiFlow v2.0 Sync Server Running</h1><p>Open /docs for API documentation.</p>")
+    return HTMLResponse("<h1>JiXi TideLoop Sync Server Running</h1><p>Open /docs for API documentation.</p>")
 
 
 # ===== Auth Endpoints =====

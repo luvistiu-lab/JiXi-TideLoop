@@ -34,12 +34,15 @@ compose.desktop {
             )
             packageName = "JiXi-TideLoop"
             packageVersion = "1.0.0"
-            description = "记汐 TideLoop Native Windows English Learning Studio"
+            description = "JiXi TideLoop Native Windows English Learning Studio"
             vendor = "JiXi TideLoop"
+            modules("java.instrument", "java.management", "java.naming", "java.prefs", "java.sql", "jdk.crypto.ec", "jdk.unsupported")
             windows {
                 iconFile.set(project.file("src/main/resources/tideloop.ico"))
                 menuGroup = "JiXi TideLoop"
                 shortcut = true
+                dirChooser = true
+                upgradeUuid = "8f4b2c10-6a9e-4d3b-9e71-2b5c8a1f3d90"
             }
         }
     }

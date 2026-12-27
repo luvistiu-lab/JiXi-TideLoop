@@ -40,10 +40,14 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '21'
-      - uses: android-actions/setup-android@v3
+      - name: Accept Android SDK Licenses
+        run: |
+          SDKM=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager | head -n 1)
+          if [ -n "$SDKM" ]; then yes | "$SDKM" --licenses > /dev/null || true; fi
       - uses: gradle/actions/setup-gradle@v4
       - name: Assemble Android Native APK (Jetpack Compose)
         run: |
+          sed -i 's/\r$//' gradlew
           chmod +x gradlew
           ./gradlew :android-app:assembleDebug
       - uses: actions/upload-artifact@v4
