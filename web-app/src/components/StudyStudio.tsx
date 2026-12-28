@@ -433,7 +433,9 @@ export const StudyStudio: React.FC<Props> = ({
         </div>
       ) : (
         /* Active Study Card */
-        <div className="surface-card rounded-3xl p-6 sm:p-9 max-w-[780px] w-full mx-auto flex flex-col gap-5">
+        <div key={`${currentCard.id}_${mode}`} className="card-enter surface-card rounded-3xl overflow-hidden max-w-[780px] w-full mx-auto flex flex-col">
+          <div className="card-crest w-full" />
+          <div className="p-6 sm:p-9 flex flex-col gap-5">
           {/* Card Header Meta */}
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-2">
@@ -795,6 +797,7 @@ export const StudyStudio: React.FC<Props> = ({
             <span className="inline-flex items-center gap-1">
               <Award className="w-3.5 h-3.5 text-[var(--accent)]" /> FSRS-5 目标保持率 {Math.round((state.profile.desiredRetention || 0.9) * 100)}%
             </span>
+          </div>
           </div>
         </div>
       )}

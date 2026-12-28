@@ -1,5 +1,7 @@
 package app.lexiflow.ui
 
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -118,6 +120,10 @@ fun AssessmentWorkspace(
         if (nxt?.type == "listening") bridge.speakText(nxt.word, "en-US", 1f, snap.serverUrl)
     }
 
+    val animProgress by animateFloatAsState(
+        targetValue = (answered.size + 1f) / targetCount.coerceAtLeast(1),
+        animationSpec = tween(360, easing = FastOutSlowInEasing)
+    )
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -126,6 +132,13 @@ fun AssessmentWorkspace(
             "testing" -> {
                 val q = current
                 if (q != null) {
+                    AnimatedContent(
+                        targetState = q.id,
+                        transitionSpec = {
+                            (slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) { it / 12 } + fadeIn(tween(220))) togetherWith
+                                (slideOutHorizontally(tween(180)) { -it / 16 } + fadeOut(tween(140)))
+                        }
+                    ) { _ ->
                     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                         TravertineCard(modifier = Modifier.widthIn(max = 700.dp).fillMaxWidth(), radius = 24.dp, elevation = 3.dp) {
                             Column(modifier = Modifier.fillMaxWidth().padding(28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -134,7 +147,7 @@ fun AssessmentWorkspace(
                                     Text("难度参考 ${q.cefr} · θ=${"%.2f".format(thetaEst)}", fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = p.textSecondary)
                                 }
                                 LinearProgressIndicator(
-                                    progress = { (answered.size + 1f) / targetCount.coerceAtLeast(1) },
+                                    progress = { animProgress },
                                     modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)),
                                     color = p.accent,
                                     trackColor = p.bgSubtle
@@ -190,6 +203,7 @@ fun AssessmentWorkspace(
                                 }
                             }
                         }
+                    }
                     }
                 }
             }
@@ -312,6 +326,11 @@ fun AssessmentWorkspace(
 @Composable
 private fun RadarChartCanvas(values: List<Pair<String, Int>>, modifier: Modifier = Modifier) {
     val p = LocalTidePalette.current
+    val grow = remember { Animatable(0f) }
+    LaunchedEffect(values) {
+        grow.snapTo(0.15f)
+        grow.animateTo(1f, tween(durationMillis = 560, easing = FastOutSlowInEasing))
+    }
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Canvas(modifier = Modifier.fillMaxSize().padding(28.dp)) {
             val cx = size.width / 2f
@@ -337,10 +356,10 @@ private fun RadarChartCanvas(values: List<Pair<String, Int>>, modifier: Modifier
                 val angle = -PI / 2 + i * 2 * PI / count
                 drawLine(p.border, Offset(cx, cy), Offset(cx + (radius * cos(angle)).toFloat(), cy + (radius * sin(angle)).toFloat()), 1f)
             }
-            // Data polygon
+            // Data polygon growing smoothly outward
             val dataPath = Path().apply {
                 values.forEachIndexed { i, (_, score) ->
-                    val frac = (score.coerceIn(10, 100)) / 100f
+                    val frac = ((score.coerceIn(10, 100)) / 100f) * grow.value
                     val angle = -PI / 2 + i * 2 * PI / count
                     val x = cx + (radius * frac * cos(angle)).toFloat()
                     val y = cy + (radius * frac * sin(angle)).toFloat()
@@ -351,7 +370,7 @@ private fun RadarChartCanvas(values: List<Pair<String, Int>>, modifier: Modifier
             drawPath(dataPath, color = p.accent.copy(alpha = 0.28f))
             drawPath(dataPath, color = p.accentDeep, style = Stroke(2.4f))
             values.forEachIndexed { i, (_, score) ->
-                val frac = (score.coerceIn(10, 100)) / 100f
+                val frac = ((score.coerceIn(10, 100)) / 100f) * grow.value
                 val angle = -PI / 2 + i * 2 * PI / count
                 drawCircle(p.accentDeep, radius = 4.2f, center = Offset(cx + (radius * frac * cos(angle)).toFloat(), cy + (radius * frac * sin(angle)).toFloat()))
             }

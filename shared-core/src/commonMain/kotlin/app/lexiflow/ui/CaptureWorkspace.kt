@@ -1,5 +1,7 @@
 package app.lexiflow.ui
 
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -18,10 +20,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -266,9 +271,15 @@ fun CaptureWorkspace(
         }
 
         val leftContent: @Composable () -> Unit = {
-            TravertineCard(modifier = Modifier.fillMaxWidth(), radius = 20.dp) {
+            TravertineCard(modifier = Modifier.fillMaxWidth().animateContentSize(spring(stiffness = Spring.StiffnessMediumLow)), radius = 20.dp) {
+                AnimatedContent(
+                    targetState = capTab,
+                    transitionSpec = {
+                        (fadeIn(tween(210)) + slideInVertically(tween(220)) { it / 24 }) togetherWith fadeOut(tween(130))
+                    }
+                ) { activeCapTab ->
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    when (capTab) {
+                    when (activeCapTab) {
                         CapSubTab.OCR -> {
                             val triggerClipboardRead = {
                                 scope.launch {
@@ -289,40 +300,70 @@ fun CaptureWorkspace(
                             if (compact) {
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     if (bridge.canTakeCameraPhoto) {
-                                        Button(
-                                            onClick = { bridge.takeCameraPhoto() },
-                                            modifier = Modifier.weight(1f).height(38.dp),
-                                            contentPadding = PaddingValues(horizontal = 4.dp),
-                                            shape = RoundedCornerShape(10.dp),
-                                            colors = ButtonDefaults.buttonColors(containerColor = p.accentDeep, contentColor = Color.White)
-                                        ) { Text("拍照", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+                                        Row(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(40.dp)
+                                                .tideSpringClickable(pressScale = 0.93f) { bridge.takeCameraPhoto() }
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(p.accentDeep),
+                                            horizontalArrangement = Arrangement.Center,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(TideIcons.Camera, null, tint = Color.White, modifier = Modifier.size(13.dp))
+                                            Spacer(Modifier.width(3.dp))
+                                            Text("拍照", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1, softWrap = false)
+                                        }
                                     }
                                     if (bridge.supportsClipboardImage) {
-                                        Button(
-                                            onClick = { triggerClipboardRead() },
-                                            modifier = Modifier.weight(1f).height(38.dp),
-                                            contentPadding = PaddingValues(horizontal = 4.dp),
-                                            shape = RoundedCornerShape(10.dp),
-                                            colors = ButtonDefaults.buttonColors(containerColor = p.accent, contentColor = Color.White)
-                                        ) { Text("剪贴板", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+                                        Row(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(40.dp)
+                                                .tideSpringClickable(pressScale = 0.93f) { triggerClipboardRead() }
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(p.accent),
+                                            horizontalArrangement = Arrangement.Center,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(TideIcons.Capture, null, tint = Color.White, modifier = Modifier.size(13.dp))
+                                            Spacer(Modifier.width(3.dp))
+                                            Text("剪贴板", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1, softWrap = false)
+                                        }
                                     }
-                                    OutlinedButton(
-                                        onClick = { bridge.pickImage() },
-                                        modifier = Modifier.weight(1f).height(38.dp),
-                                        contentPadding = PaddingValues(horizontal = 4.dp),
-                                        shape = RoundedCornerShape(10.dp)
-                                    ) { Text("相册", fontSize = 12.sp, maxLines = 1, softWrap = false) }
-                                    OutlinedButton(
-                                        onClick = {
-                                            bridge.generateSampleOcrImage()?.let {
-                                                loadImagePayload(it)
-                                                onMutated("已载入演讲字幕样本图，点击识别体验真实 OCR", false)
+                                    Row(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(40.dp)
+                                            .tideSpringClickable(pressScale = 0.93f) { bridge.pickImage() }
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(p.bgWell),
+                                        horizontalArrangement = Arrangement.Center,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(TideIcons.Eye, null, tint = p.textPrimary, modifier = Modifier.size(13.dp))
+                                        Spacer(Modifier.width(3.dp))
+                                        Text("相册", fontSize = 11.sp, fontWeight = FontWeight.Medium, color = p.textPrimary, maxLines = 1, softWrap = false)
+                                    }
+                                    Row(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(40.dp)
+                                            .tideSpringClickable(pressScale = 0.93f) {
+                                                bridge.generateSampleOcrImage()?.let {
+                                                    loadImagePayload(it)
+                                                    onMutated("已载入演讲字幕样本图，点击识别体验真实 OCR", false)
+                                                }
                                             }
-                                        },
-                                        modifier = Modifier.weight(1f).height(38.dp),
-                                        contentPadding = PaddingValues(horizontal = 4.dp),
-                                        shape = RoundedCornerShape(10.dp)
-                                    ) { Text("样本图", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(p.warnSoft),
+                                        horizontalArrangement = Arrangement.Center,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(TideIcons.Sparkles, null, tint = p.warn, modifier = Modifier.size(13.dp))
+                                        Spacer(Modifier.width(3.dp))
+                                        Text("样本图", fontSize = 11.sp, fontWeight = FontWeight.Medium, color = p.textPrimary, maxLines = 1, softWrap = false)
+                                    }
                                 }
                             } else {
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -417,18 +458,43 @@ fun CaptureWorkspace(
                                     Text(if (isBusy) "正在识别图片文字..." else if (cropStart != null) "识别框选区域并筛选生词" else "识别全图并筛选 i+1 生词", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                                 }
                             } else {
-                                Surface(
-                                    color = p.bgWell,
-                                    shape = RoundedCornerShape(16.dp),
-                                    border = BorderStroke(1.dp, p.border),
-                                    modifier = Modifier.fillMaxWidth().height(170.dp)
+                                // Architectural Dashed Viewfinder Dropzone
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(164.dp)
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(
+                                            Brush.verticalGradient(
+                                                colors = listOf(p.bgWell, p.bgWell.copy(alpha = 0.65f))
+                                            )
+                                        )
+                                        .tideSpringClickable(pressScale = 0.98f) {
+                                            if (bridge.canTakeCameraPhoto) bridge.takeCameraPhoto() else bridge.pickImage()
+                                        },
+                                    contentAlignment = Alignment.Center
                                 ) {
+                                    Canvas(modifier = Modifier.fillMaxSize().padding(4.dp)) {
+                                        drawRoundRect(
+                                            color = p.accent.copy(alpha = 0.45f),
+                                            style = Stroke(
+                                                width = 1.6f,
+                                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
+                                            ),
+                                            cornerRadius = CornerRadius(14.dp.toPx(), 14.dp.toPx())
+                                        )
+                                    }
                                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center, modifier = Modifier.padding(16.dp)) {
-                                        Icon(TideIcons.Camera, null, tint = p.accent, modifier = Modifier.size(30.dp))
-                                        Spacer(Modifier.height(8.dp))
-                                        Text("拍照、剪贴板或从相册选图", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = p.textPrimary, textAlign = TextAlign.Center)
-                                        Spacer(Modifier.height(2.dp))
-                                        Text("支持本地 RapidOCR 与 BYOK 视觉模型双引擎", fontSize = 11.sp, color = p.textSecondary, textAlign = TextAlign.Center)
+                                        Box(
+                                            modifier = Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(p.accentSoft),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(TideIcons.Camera, null, tint = p.accentDeep, modifier = Modifier.size(22.dp))
+                                        }
+                                        Spacer(Modifier.height(10.dp))
+                                        Text("轻点拍照，或从剪贴板 / 相册导入英文图", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary, textAlign = TextAlign.Center)
+                                        Spacer(Modifier.height(3.dp))
+                                        Text("支持本地 RapidOCR 与 BYOK 视觉模型双引擎 · 可拖拽框选裁切", fontSize = 10.sp, color = p.textSecondary, textAlign = TextAlign.Center)
                                     }
                                 }
                             }
@@ -529,6 +595,7 @@ fun CaptureWorkspace(
                         }
                     }
                 }
+                }
             }
         }
 
@@ -549,8 +616,59 @@ fun CaptureWorkspace(
                         }
                     }
                     if (candidates.isEmpty()) {
-                        Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-                            Text("识别或提取后，高价值 i+1 词汇将按推荐度排序呈现于此", fontSize = 12.sp, color = p.textSecondary, textAlign = TextAlign.Center)
+                        // Refined Quick-Try & Cross-App Share Guide Card (replaces stark empty box)
+                        Column(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("快捷体验与跨应用收词", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = p.textSecondary)
+                            Surface(
+                                color = p.bgWell,
+                                shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(1.dp, p.border),
+                                modifier = Modifier.fillMaxWidth().tideSpringClickable(pressScale = 0.97f) {
+                                    bridge.generateSampleOcrImage()?.let {
+                                        loadImagePayload(it)
+                                        onMutated("已载入字幕样本图，点击「识别全图」即可体验 OCR", false)
+                                    }
+                                }
+                            ) {
+                                Row(modifier = Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Box(modifier = Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(p.warnSoft), contentAlignment = Alignment.Center) {
+                                        Icon(TideIcons.Sparkles, null, tint = p.warn, modifier = Modifier.size(17.dp))
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text("载入高清字幕样本图体验 OCR", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
+                                        Text("模拟视频截屏自动识别并按 i+1 推荐生词", fontSize = 10.sp, color = p.textSecondary)
+                                    }
+                                }
+                            }
+                            Surface(
+                                color = p.bgWell,
+                                shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(1.dp, p.border),
+                                modifier = Modifier.fillMaxWidth().tideSpringClickable(pressScale = 0.97f) {
+                                    capTab = CapSubTab.MEDIA
+                                    mediaTitle = "TED-Ed · 记忆科学"
+                                    mediaRaw = "Cognitive science reveals that passive rereading creates an illusion of competence. To consolidate memory, your brain needs deliberate retrieval right before forgetting becomes imminent."
+                                    runExtract(overrideRaw = mediaRaw)
+                                }
+                            ) {
+                                Row(modifier = Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Box(modifier = Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(p.accentSoft), contentAlignment = Alignment.Center) {
+                                        Icon(TideIcons.Play, null, tint = p.accentDeep, modifier = Modifier.size(17.dp))
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text("一键提取 TED 演讲精选热词", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
+                                        Text("自动标注 CEFR 等级、音标释义与原句语境", fontSize = 10.sp, color = p.textSecondary)
+                                    }
+                                }
+                            }
+                            Text(
+                                "小贴士：在 YouTube、浏览器或相册点击「分享 → 记汐 TideLoop」即可直接收词",
+                                fontSize = 10.sp,
+                                lineHeight = 15.sp,
+                                color = p.textSecondary,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth().padding(top = 2.dp)
+                            )
                         }
                     } else {
                         LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -607,7 +725,7 @@ fun CaptureWorkspace(
         if (compact) {
             Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 leftContent()
-                Box(modifier = Modifier.height(if (candidates.isEmpty()) 136.dp else 340.dp)) { rightContent() }
+                Box(modifier = Modifier.height(if (candidates.isEmpty()) 238.dp else 340.dp)) { rightContent() }
             }
         } else {
             Row(modifier = Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {

@@ -1,26 +1,30 @@
 package app.lexiflow.ui
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -28,6 +32,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.PI
+import kotlin.math.sin
 
 data class TidePalette(
     val id: String,
@@ -49,6 +55,7 @@ data class TidePalette(
     val successSoft: Color,
     val archWallOuter: Color,
     val archWallInner: Color,
+    val archJamb: Color,
     val archSunBeam: Color
 )
 
@@ -64,15 +71,16 @@ fun tidePaletteFor(theme: String): TidePalette = when (theme) {
         textPrimary = Color(0xFFF4EFE8),
         textSecondary = Color(0xFFA7B8C6),
         accent = Color(0xFF88A4B8),
-        accentDeep = Color(0xFFA8C2D4),
+        accentDeep = Color(0xFF3A586E),
         accentSoft = Color(0xFF293B49),
         warn = Color(0xFFD99B43),
         warnSoft = Color(0xFF3A2F1E),
         success = Color(0xFF66B2A0),
         successSoft = Color(0xFF1E3732),
-        archWallOuter = Color(0xFF30404D),
-        archWallInner = Color(0xFF212D37),
-        archSunBeam = Color(0x28F4EFE8)
+        archWallOuter = Color(0xFF334452),
+        archWallInner = Color(0xFF202D37),
+        archJamb = Color(0xFF1A242D),
+        archSunBeam = Color(0x2EF4EFE8)
     )
     "forest" -> TidePalette(
         id = "forest", isDark = false,
@@ -93,7 +101,8 @@ fun tidePaletteFor(theme: String): TidePalette = when (theme) {
         successSoft = Color(0xFFDFEFE8),
         archWallOuter = Color(0xFFDFDCD0),
         archWallInner = Color(0xFFEDECE3),
-        archSunBeam = Color(0x45FFFFFF)
+        archJamb = Color(0xFFC6C2B4),
+        archSunBeam = Color(0x52FFFFFF)
     )
     "parchment" -> TidePalette(
         id = "parchment", isDark = false,
@@ -114,7 +123,8 @@ fun tidePaletteFor(theme: String): TidePalette = when (theme) {
         successSoft = Color(0xFFE1EFEA),
         archWallOuter = Color(0xFFE5D4BE),
         archWallInner = Color(0xFFF3E9DA),
-        archSunBeam = Color(0x55FFFFFF)
+        archJamb = Color(0xFFCCBA9F),
+        archSunBeam = Color(0x5EFFFFFF)
     )
     else -> TidePalette(
         id = "default", isDark = false,
@@ -133,9 +143,10 @@ fun tidePaletteFor(theme: String): TidePalette = when (theme) {
         warnSoft = Color(0xFFF5E9D6),
         success = Color(0xFF467A6E),
         successSoft = Color(0xFFE1EFEA),
-        archWallOuter = Color(0xFFE6D7C6),
-        archWallInner = Color(0xFFF4EDE4),
-        archSunBeam = Color(0x60FFFFFF)
+        archWallOuter = Color(0xFFE7D8C7),
+        archWallInner = Color(0xFFF5EFE7),
+        archJamb = Color(0xFFCBB8A3),
+        archSunBeam = Color(0x6BFFFFFF)
     )
 }
 
@@ -148,7 +159,7 @@ fun TidePalette.toMaterialColorScheme(): ColorScheme = if (isDark) {
         primaryContainer = accentSoft,
         onPrimaryContainer = textPrimary,
         secondary = accentDeep,
-        onSecondary = Color(0xFF141D24),
+        onSecondary = Color.White,
         background = bgCanvas,
         onBackground = textPrimary,
         surface = bgCard,
@@ -186,6 +197,36 @@ fun ProvideTideTheme(theme: String, content: @Composable () -> Unit) {
 }
 
 /**
+ * Tactile spring press scale + ripple-free click modifier used across cards, pills, and CTAs.
+ */
+fun Modifier.tideSpringClickable(
+    enabled: Boolean = true,
+    pressScale: Float = 0.96f,
+    onClick: () -> Unit
+): Modifier = composed {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && enabled) pressScale else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        )
+    )
+    this
+        .graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        }
+        .clickable(
+            interactionSource = interaction,
+            indication = null,
+            enabled = enabled,
+            onClick = onClick
+        )
+}
+
+/**
  * Architectural Travertine Card with soft slate shadow & hairline sandstone border.
  */
 @Composable
@@ -202,8 +243,8 @@ fun TravertineCard(
         modifier = modifier.shadow(
             elevation = if (p.isDark) 0.dp else elevation,
             shape = RoundedCornerShape(radius),
-            ambientColor = Color(0x1F465B6B),
-            spotColor = Color(0x18465B6B)
+            ambientColor = Color(0x22465B6B),
+            spotColor = Color(0x1B465B6B)
         ),
         color = fill ?: p.bgCard,
         shape = RoundedCornerShape(radius),
@@ -214,53 +255,68 @@ fun TravertineCard(
 }
 
 /**
- * Signature #10 Nordic Architectural Archway & 4-Step Tide Water Gauge.
+ * Signature #10 3D Nordic Architectural Archway & 4-Step Tide Water Gauge
+ * with recessed jamb thickness, dual-tone steps, sunlight beam, and breathing sine wave.
  */
 @Composable
 fun ArchTideGaugeCanvas(
     tidePercent: Int,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    animatedWave: Boolean = true
 ) {
     val p = LocalTidePalette.current
     val target = (tidePercent.coerceIn(0, 100)) / 100f
-    val animLevel by animateFloatAsState(targetValue = target, animationSpec = tween(550))
+    val animLevel by animateFloatAsState(
+        targetValue = target,
+        animationSpec = tween(durationMillis = 620, easing = FastOutSlowInEasing)
+    )
+    val inf = rememberInfiniteTransition()
+    val wavePhase by inf.animateFloat(
+        initialValue = 0f,
+        targetValue = (2 * PI).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 3600, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        )
+    )
+    val phase = if (animatedWave) wavePhase else 0f
     val isEbb = tidePercent < 35
+    val waterTop = if (isEbb) Color(0xFFD5A158) else Color(0xFF8CA6B8)
     val waterMain = if (isEbb) p.warn else p.accent
-    val waterDeep = if (isEbb) Color(0xFF9C6923) else Color(0xFF566E80)
+    val waterDeep = if (isEbb) Color(0xFF9C6923) else Color(0xFF4F6779)
 
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
         val corner = CornerRadius(w * 0.22f, w * 0.22f)
-
-        // Rounded outer sandstone facade matching #10 icon silhouette
         val framePath = Path().apply {
-            addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, w, h, corner))
+            addRoundRect(RoundRect(0f, 0f, w, h, corner))
         }
         clipPath(framePath) {
+            // Outer sandstone facade gradient
             drawRect(
                 brush = Brush.linearGradient(
-                    colors = listOf(p.archWallOuter, p.archWallOuter.copy(alpha = 0.9f)),
+                    colors = listOf(p.archWallOuter, p.archWallOuter.copy(alpha = 0.88f)),
                     start = Offset(0f, 0f),
                     end = Offset(w, h)
                 )
             )
-            // Subtle architectural diagonal shadow across outer wall
-            val sunShadow = Path().apply {
-                moveTo(0f, 0f); lineTo(w * 0.62f, 0f); lineTo(0f, h * 0.56f); close()
+            // 45° architectural diagonal sun shadow on upper-left wall
+            val outerShadow = Path().apply {
+                moveTo(0f, 0f); lineTo(w * 0.64f, 0f); lineTo(0f, h * 0.56f); close()
             }
-            drawPath(sunShadow, color = Color(0x12000000))
+            drawPath(outerShadow, color = Color(0x14000000))
 
-            // Semicircular archway alcove geometry
-            val archLeft = w * 0.24f
-            val archRight = w * 0.76f
+            // 3D Archway Outer Jamb / Soffit depth
+            val archLeft = w * 0.22f
+            val archRight = w * 0.78f
             val archW = archRight - archLeft
             val archRadius = archW / 2f
-            val archTopY = h * 0.20f
+            val archTopY = h * 0.19f
             val springY = archTopY + archRadius
             val floorY = h * 0.80f
 
-            val archPath = Path().apply {
+            val jambPath = Path().apply {
                 moveTo(archLeft, floorY)
                 lineTo(archLeft, springY)
                 arcTo(
@@ -272,85 +328,114 @@ fun ArchTideGaugeCanvas(
                 lineTo(archRight, floorY)
                 close()
             }
+            drawPath(jambPath, color = p.archJamb)
 
-            // Inner wall recess bevel
-            drawPath(archPath, color = p.archWallInner)
-            clipPath(archPath) {
-                // Soft angled daylight beam inside archway
+            // Recessed Inner Alcove shifted slightly right to expose 3D thickness on left wall & arch soffit
+            val depth = w * 0.055f
+            val inLeft = archLeft + depth
+            val inRight = archRight - depth * 0.35f
+            val inW = inRight - inLeft
+            val inTopY = archTopY + depth * 0.65f
+            val inSpringY = inTopY + inW / 2f
+
+            val innerPath = Path().apply {
+                moveTo(inLeft, floorY)
+                lineTo(inLeft, inSpringY)
+                arcTo(
+                    rect = Rect(inLeft, inTopY, inRight, inTopY + inW),
+                    startAngleDegrees = 180f,
+                    sweepAngleDegrees = 180f,
+                    forceMoveTo = false
+                )
+                lineTo(inRight, floorY)
+                close()
+            }
+            drawPath(innerPath, color = p.archWallInner)
+
+            clipPath(innerPath) {
+                // Soft warm diagonal Nordic morning beam
                 val beam = Path().apply {
-                    moveTo(archLeft + archW * 0.1f, archTopY)
-                    lineTo(archRight, archTopY)
-                    lineTo(archRight, floorY)
-                    lineTo(archLeft, floorY * 0.86f)
+                    moveTo(inLeft + inW * 0.14f, inTopY)
+                    lineTo(inRight + 2f, inTopY)
+                    lineTo(inRight + 2f, floorY)
+                    lineTo(inLeft - 2f, floorY * 0.82f)
                     close()
                 }
                 drawPath(beam, color = p.archSunBeam)
 
-                // 4 Architectural Tide Steps
-                val stepBaseY = floorY
-                val stepTotalH = h * 0.26f
+                // 4 Architectural Dual-Tone Steps (lit tread + shadowed riser)
+                val stepTotalH = h * 0.25f
                 val stepH = stepTotalH / 4f
                 for (i in 0 until 4) {
-                    val topY = stepBaseY - stepH * (4 - i)
-                    val inset = (3 - i) * w * 0.025f
-                    val stepActive = animLevel >= (0.20f + (3 - i) * 0.20f)
-                    val stepColor = when {
-                        stepActive && i == 0 -> waterDeep
-                        stepActive -> waterMain.copy(alpha = 0.72f + i * 0.08f)
-                        else -> p.border.copy(alpha = 0.85f)
-                    }
-                    drawRect(
-                        color = stepColor,
-                        topLeft = Offset(archLeft + inset * 0.35f, topY),
-                        size = Size(archW - inset * 0.7f, stepH + 1f)
-                    )
-                    // Crisp step riser highlight
+                    val topY = floorY - stepH * (4 - i)
+                    val riserY = topY + stepH * 0.34f
+                    val stepActive = animLevel >= (0.18f + (3 - i) * 0.19f)
+                    val treadColor = if (stepActive) waterTop.copy(alpha = 0.88f) else p.border.copy(alpha = 0.85f)
+                    val riserColor = if (stepActive) waterDeep.copy(alpha = 0.78f + i * 0.05f) else p.archJamb.copy(alpha = 0.8f)
+
+                    drawRect(treadColor, Offset(inLeft - 2f, topY), Size(inW + 4f, stepH * 0.34f + 0.8f))
+                    drawRect(riserColor, Offset(inLeft - 2f, riserY), Size(inW + 4f, stepH * 0.66f + 1.2f))
                     drawLine(
-                        color = Color(0x38FFFFFF),
-                        start = Offset(archLeft + inset * 0.35f, topY + 0.8f),
-                        end = Offset(archRight - inset * 0.35f, topY + 0.8f),
-                        strokeWidth = 1f
+                        color = Color(0x42FFFFFF),
+                        start = Offset(inLeft, topY + 0.6f),
+                        end = Offset(inRight, topY + 0.6f),
+                        strokeWidth = 0.9f
                     )
                 }
 
-                // Dynamic liquid water overlay rising smoothly inside the archway
-                val waterHeight = (floorY - archTopY) * animLevel * 0.72f
-                val surfaceY = floorY - waterHeight
+                // Dynamic liquid water overlay with breathing sine crest
+                val waterHeight = (floorY - inTopY) * animLevel * 0.64f
+                val baseSurfaceY = floorY - waterHeight
                 if (waterHeight > 2f) {
-                    drawRect(
+                    val amp = (h * 0.018f).coerceAtLeast(1.1f)
+                    val wavePath = Path().apply {
+                        moveTo(inLeft - 2f, floorY + 2f)
+                        val segments = 16
+                        for (s in 0..segments) {
+                            val frac = s.toFloat() / segments
+                            val px = inLeft - 2f + (inW + 4f) * frac
+                            val py = baseSurfaceY + sin(frac * 2 * PI + phase).toFloat() * amp
+                            lineTo(px, py)
+                        }
+                        lineTo(inRight + 2f, floorY + 2f)
+                        close()
+                    }
+                    drawPath(
+                        wavePath,
                         brush = Brush.verticalGradient(
-                            colors = listOf(waterMain.copy(alpha = 0.58f), waterDeep.copy(alpha = 0.82f)),
-                            startY = surfaceY,
+                            colors = listOf(waterMain.copy(alpha = 0.56f), waterDeep.copy(alpha = 0.82f)),
+                            startY = baseSurfaceY,
                             endY = floorY
-                        ),
-                        topLeft = Offset(archLeft, surfaceY),
-                        size = Size(archW, waterHeight + 2f)
+                        )
                     )
-                    drawLine(
-                        color = Color(0xAAFFFFFF),
-                        start = Offset(archLeft, surfaceY),
-                        end = Offset(archRight, surfaceY),
-                        strokeWidth = 1.6f
-                    )
+                    val crestPath = Path().apply {
+                        val segments = 16
+                        for (s in 0..segments) {
+                            val frac = s.toFloat() / segments
+                            val px = inLeft - 2f + (inW + 4f) * frac
+                            val py = baseSurfaceY + sin(frac * 2 * PI + phase).toFloat() * amp
+                            if (s == 0) moveTo(px, py) else lineTo(px, py)
+                        }
+                    }
+                    drawPath(crestPath, color = Color(0xC0FFFFFF), style = androidx.compose.ui.graphics.drawscope.Stroke(1.3f))
                 }
             }
 
             // Foreground tide pool floor spanning bottom of facade
             drawRect(
                 brush = Brush.verticalGradient(
-                    colors = listOf(waterMain.copy(alpha = 0.62f), waterDeep.copy(alpha = 0.75f)),
+                    colors = listOf(waterMain.copy(alpha = 0.70f), waterDeep.copy(alpha = 0.86f)),
                     startY = floorY,
                     endY = h
                 ),
                 topLeft = Offset(0f, floorY),
                 size = Size(w, h - floorY + 2f)
             )
-            // Crisp hairline arch lip
             drawLine(
-                color = Color(0x45FFFFFF),
+                color = Color(0x52FFFFFF),
                 start = Offset(0f, floorY),
                 end = Offset(w, floorY),
-                strokeWidth = 1.2f
+                strokeWidth = 1.1f
             )
         }
     }
@@ -365,13 +450,19 @@ fun SectionPillChip(
     badge: String? = null
 ) {
     val p = LocalTidePalette.current
-    val bg = if (selected) p.accentDeep else p.bgSubtle.copy(alpha = 0.65f)
-    val fg = if (selected) Color.White else p.textPrimary
+    val bg by animateColorAsState(
+        targetValue = if (selected) p.accentDeep else p.bgSubtle.copy(alpha = 0.65f),
+        animationSpec = tween(durationMillis = 200)
+    )
+    val fg by animateColorAsState(
+        targetValue = if (selected) Color.White else p.textPrimary,
+        animationSpec = tween(durationMillis = 200)
+    )
     Row(
         modifier = modifier
+            .tideSpringClickable(pressScale = 0.94f, onClick = onClick)
             .clip(RoundedCornerShape(10.dp))
             .background(bg)
-            .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -381,7 +472,8 @@ fun SectionPillChip(
             color = fg,
             fontSize = 12.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            maxLines = 1
+            maxLines = 1,
+            softWrap = false
         )
         if (!badge.isNullOrBlank()) {
             Box(
@@ -405,7 +497,7 @@ fun AccentBadge(text: String, tint: Color? = null, fg: Color? = null) {
             .background(tint ?: p.accentSoft)
             .padding(horizontal = 8.dp, vertical = 3.dp)
     ) {
-        Text(text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = fg ?: p.textPrimary, maxLines = 1)
+        Text(text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = fg ?: p.textPrimary, maxLines = 1, softWrap = false)
     }
 }
 

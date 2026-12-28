@@ -1,5 +1,7 @@
 package app.lexiflow.ui
 
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -15,7 +17,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -85,6 +89,20 @@ fun StudyWorkspace(
     // Story Weaver
     var storyText by remember { mutableStateOf("") }
     var storyBusy by remember { mutableStateOf(false) }
+
+    // Audio ripple pulse feedback when user clicks Speak
+    var speakPulseKey by remember { mutableStateOf(0) }
+    val pulseProgress = remember { Animatable(1f) }
+    LaunchedEffect(speakPulseKey) {
+        if (speakPulseKey > 0) {
+            pulseProgress.snapTo(0f)
+            pulseProgress.animateTo(1f, tween(650, easing = FastOutSlowInEasing))
+        }
+    }
+    fun triggerSpeak(text: String) {
+        speakPulseKey++
+        bridge.speakText(text, accent, rate, snap.serverUrl)
+    }
 
     LaunchedEffect(currentCard?.id, studyMode) {
         revealed = false
@@ -290,13 +308,34 @@ fun StudyWorkspace(
         val retentionPct = (FsrsEngine.retrievability(currentCard, System.currentTimeMillis()) * 100).toInt()
         val effectiveReveal = revealed || (studyMode == StudyModeItem.CARD && isNewCard && newStep >= 2)
 
-        // Centered Editorial Vocabulary Stage Card
+        // Centered Editorial Vocabulary Stage Card with smooth card-advance transitions
+        AnimatedContent(
+            targetState = "${currentCard.id}_${studyMode.name}",
+            modifier = Modifier.fillMaxWidth(),
+            transitionSpec = {
+                (slideInVertically(tween(260, easing = FastOutSlowInEasing)) { it / 16 } +
+                    scaleIn(initialScale = 0.98f, animationSpec = tween(260)) +
+                    fadeIn(tween(240))) togetherWith
+                    (slideOutHorizontally(tween(180)) { -it / 18 } + fadeOut(tween(150)))
+            }
+        ) { _ ->
         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
             TravertineCard(
-                modifier = Modifier.widthIn(max = 780.dp).fillMaxWidth(),
+                modifier = Modifier.widthIn(max = 780.dp).fillMaxWidth().animateContentSize(spring(stiffness = Spring.StiffnessMediumLow)),
                 radius = 26.dp,
                 elevation = 4.dp
             ) {
+                // Architectural Mist-Blue Top Accent Crest Line
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(3.5.dp)
+                        .background(
+                            Brush.horizontalGradient(
+                                colors = listOf(p.accent.copy(alpha = 0.25f), p.accentDeep, p.accent.copy(alpha = 0.45f))
+                            )
+                        )
+                )
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = if (compact) 20.dp else 38.dp, vertical = if (compact) 22.dp else 30.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -326,14 +365,27 @@ fun StudyWorkspace(
                             if (!compact) {
                                 Text("稳定度 ${"%.1f".format(currentCard.stability)}d · 保持率 $retentionPct%", fontSize = 11.sp, color = p.textSecondary)
                             }
-                            IconButton(
-                                onClick = {
-                                    repo.toggleStar(currentCard.id)
-                                    onMutated(if (currentCard.starred) "已取消星标" else "已加入星标收藏", true)
-                                },
-                                modifier = Modifier.size(30.dp).clip(CircleShape).background(if (currentCard.starred) p.warnSoft else p.bgSubtle.copy(alpha = 0.55f))
+                            val starScale by animateFloatAsState(
+                                if (currentCard.starred) 1.18f else 1f,
+                                spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMedium)
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .tideSpringClickable(pressScale = 0.85f) {
+                                        repo.toggleStar(currentCard.id)
+                                        onMutated(if (currentCard.starred) "已取消星标" else "已加入星标收藏", true)
+                                    }
+                                    .clip(CircleShape)
+                                    .background(if (currentCard.starred) p.warnSoft else p.bgSubtle.copy(alpha = 0.55f)),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Icon(TideIcons.Star, null, tint = if (currentCard.starred) p.warn else p.textSecondary, modifier = Modifier.size(15.dp))
+                                Icon(
+                                    TideIcons.Star,
+                                    null,
+                                    tint = if (currentCard.starred) p.warn else p.textSecondary,
+                                    modifier = Modifier.size(15.dp).graphicsLayer { scaleX = starScale; scaleY = starScale }
+                                )
                             }
                             TextButton(
                                 onClick = {
@@ -413,11 +465,30 @@ fun StudyWorkspace(
                                 if (currentCard.pos.isNotBlank()) {
                                     AccentBadge(currentCard.pos, tint = p.bgSubtle, fg = p.textSecondary)
                                 }
-                                IconButton(
-                                    onClick = { bridge.speakText(currentCard.word, accent, rate, snap.serverUrl) },
-                                    modifier = Modifier.size(32.dp).clip(CircleShape).background(p.accentSoft)
-                                ) {
-                                    Icon(TideIcons.Volume, null, tint = p.accentDeep, modifier = Modifier.size(16.dp))
+                                Box(contentAlignment = Alignment.Center) {
+                                    if (pulseProgress.value < 1f) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(34.dp)
+                                                .graphicsLayer {
+                                                    val s = 1f + pulseProgress.value * 0.95f
+                                                    scaleX = s; scaleY = s
+                                                    alpha = (1f - pulseProgress.value) * 0.65f
+                                                }
+                                                .clip(CircleShape)
+                                                .border(2.dp, p.accent, CircleShape)
+                                        )
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .size(34.dp)
+                                            .tideSpringClickable(pressScale = 0.86f) { triggerSpeak(currentCard.word) }
+                                            .clip(CircleShape)
+                                            .background(p.accentSoft),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(TideIcons.Volume, null, tint = p.accentDeep, modifier = Modifier.size(16.dp))
+                                    }
                                 }
                             }
                             spellResult?.let { ok ->
@@ -480,7 +551,7 @@ fun StudyWorkspace(
                                     Text(currentCard.sentenceZh, fontSize = 12.sp, color = p.textSecondary)
                                 }
                                 TextButton(
-                                    onClick = { bridge.speakText(currentCard.sentence, accent, rate, snap.serverUrl) },
+                                    onClick = { triggerSpeak(currentCard.sentence) },
                                     contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
                                     modifier = Modifier.height(26.dp)
                                 ) {
@@ -562,9 +633,7 @@ fun StudyWorkspace(
                                 Column(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(color)
-                                        .clickable {
+                                        .tideSpringClickable(pressScale = 0.92f) {
                                             val msg = repo.rateCard(
                                                 currentCard,
                                                 grade,
@@ -573,6 +642,8 @@ fun StudyWorkspace(
                                             )
                                             onMutated(msg ?: "已完成「${currentCard.word}」FSRS-5 调度", true)
                                         }
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(color)
                                         .padding(vertical = 12.dp, horizontal = 4.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -594,6 +665,7 @@ fun StudyWorkspace(
                     }
                 }
             }
+        }
         }
     }
 }

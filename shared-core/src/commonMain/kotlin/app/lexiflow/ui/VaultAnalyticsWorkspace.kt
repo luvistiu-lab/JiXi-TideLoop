@@ -1,5 +1,7 @@
 package app.lexiflow.ui
 
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -112,7 +114,15 @@ fun VaultAnalyticsWorkspace(
             }
         }
 
-        when (subTab) {
+        AnimatedContent(
+            targetState = subTab,
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            transitionSpec = {
+                (fadeIn(tween(220)) + slideInVertically(tween(220)) { it / 28 }) togetherWith fadeOut(tween(140))
+            }
+        ) { activeSubTab ->
+        Column(modifier = Modifier.fillMaxSize()) {
+        when (activeSubTab) {
             "vault" -> {
                 if (compact) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -241,6 +251,11 @@ fun VaultAnalyticsWorkspace(
             }
 
             "analytics" -> {
+                val chartGrow = remember { Animatable(0f) }
+                LaunchedEffect(Unit) {
+                    chartGrow.snapTo(0.05f)
+                    chartGrow.animateTo(1f, tween(durationMillis = 580, easing = FastOutSlowInEasing))
+                }
                 Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     val chartsRow: @Composable () -> Unit = {
                         // 14-day FSRS-5 workload bar chart
@@ -257,7 +272,7 @@ fun VaultAnalyticsWorkspace(
                                     val slot = size.width / 14f
                                     val barW = slot * 0.62f
                                     buckets.forEachIndexed { idx, v ->
-                                        val h = (v.toFloat() / maxVal) * (size.height - 20f)
+                                        val h = (v.toFloat() / maxVal) * (size.height - 20f) * chartGrow.value
                                         drawRoundRect(
                                             color = if (idx == 0) p.warn else p.accent,
                                             topLeft = Offset(idx * slot + (slot - barW) / 2f, size.height - 12f - h.coerceAtLeast(3f)),
@@ -347,6 +362,8 @@ fun VaultAnalyticsWorkspace(
                     }
                 }
             }
+        }
+        }
         }
     }
 }

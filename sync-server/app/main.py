@@ -289,8 +289,8 @@ def download_android_apk():
     return FileResponse(
         apk_path,
         media_type="application/vnd.android.package-archive",
-        filename="JiXi-TideLoop-v1.0.1.apk",
-        headers={"Content-Disposition": 'attachment; filename="JiXi-TideLoop-v1.0.1.apk"'},
+        filename="JiXi-TideLoop-v1.0.2.apk",
+        headers={"Content-Disposition": 'attachment; filename="JiXi-TideLoop-v1.0.2.apk"'},
     )
 
 

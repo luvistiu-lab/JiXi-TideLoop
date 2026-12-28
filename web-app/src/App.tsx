@@ -11,6 +11,7 @@ import { createInitialSeedState } from './data/offlineSeed';
 import { scheduleCardFsrs5 } from './lib/fsrs';
 import { apiJson, resolveServerBase, runServerBidirectionalSync } from './lib/api';
 import { ArchTideGauge } from './components/ArchTideGauge';
+import { TideSplashOverlay } from './components/TideSplashOverlay';
 import { StudyStudio } from './components/StudyStudio';
 import { CaptureHub } from './components/CaptureHub';
 import { ImmersiveTheater } from './components/ImmersiveTheater';
@@ -57,6 +58,8 @@ export default function App() {
   const [state, setState] = useState<AppState>(loadState);
   const [syncMeta, setSyncMeta] = useState<SyncMeta>(loadSyncMeta);
   const [activeTab, setActiveTab] = useState<TabKey>('study');
+  const [showSplash, setShowSplash] = useState<boolean>(true);
+  const [splashKey, setSplashKey] = useState<number>(0);
   const [activeMediaId, setActiveMediaId] = useState<string | null>(null);
   const [wsConnected, setWsConnected] = useState<boolean>(false);
   const [toasts, setToasts] = useState<{ id: number; msg: string; type: string }[]>([]);
@@ -368,6 +371,15 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col lg:flex-row">
+      {showSplash && (
+        <TideSplashOverlay
+          key={splashKey}
+          tidePercent={tideLevel}
+          dueCount={dueCount}
+          streakDays={state.discipline.streak}
+          onFinished={() => setShowSplash(false)}
+        />
+      )}
       {/* Toasts */}
       <div className="fixed bottom-20 lg:bottom-5 right-5 z-[80] flex flex-col gap-2 max-w-sm pointer-events-none">
         {toasts.map((t) => {
@@ -439,8 +451,12 @@ export default function App() {
           </button>
         </div>
 
-        {/* Signature #10 Architectural Archway Tide Gauge Card */}
-        <div className="surface-card rounded-2xl p-3.5 flex flex-col gap-3">
+        {/* Signature #10 Architectural Archway Tide Gauge Card (click to replay splash) */}
+        <div
+          onClick={() => { setSplashKey((k) => k + 1); setShowSplash(true); }}
+          className="surface-card rounded-2xl p-3.5 flex flex-col gap-3 cursor-pointer"
+          title="点击重播潮汐开屏动画"
+        >
           <div className="flex items-center gap-3">
             <ArchTideGauge percent={tideLevel} size={64} />
             <div className="min-w-0">
@@ -570,6 +586,7 @@ export default function App() {
         )}
 
         {/* Tab Views */}
+        <div key={activeTab} className="workspace-enter flex-1 flex flex-col min-h-0">
         {activeTab === 'study' && (
           <StudyStudio
             state={state}
@@ -749,6 +766,7 @@ export default function App() {
             showToast={showToast}
           />
         )}
+        </div>
       </main>
 
       {/* MOBILE BOTTOM 6-ICON VECTOR NAV BAR (< 1024px, 1:1 parity with Android Compose) */}

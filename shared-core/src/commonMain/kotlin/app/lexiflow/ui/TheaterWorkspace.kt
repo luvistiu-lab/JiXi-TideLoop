@@ -1,5 +1,7 @@
 package app.lexiflow.ui
 
+import androidx.compose.animation.*
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -196,8 +198,13 @@ fun TheaterWorkspace(
                     }
                 }
 
-                // Interactive Dictionary Lookup Popover
-                lookupWord?.let { w ->
+                // Interactive Dictionary Lookup Popover with smooth expand animation
+                AnimatedVisibility(
+                    visible = lookupWord != null,
+                    enter = expandVertically(tween(220)) + fadeIn(tween(200)),
+                    exit = shrinkVertically(tween(180)) + fadeOut(tween(150))
+                ) {
+                    val w = lookupWord.orEmpty()
                     Surface(
                         color = p.bgCard,
                         shape = RoundedCornerShape(16.dp),

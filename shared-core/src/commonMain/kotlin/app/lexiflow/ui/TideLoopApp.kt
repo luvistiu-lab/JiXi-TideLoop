@@ -1,5 +1,7 @@
 package app.lexiflow.ui
 
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -13,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -44,6 +47,10 @@ fun TideLoopApp(
     val snap = remember(uiTick) { repo.snapshot }
     val dueCards = remember(uiTick) { repo.dueCards() }
     val activeCards = remember(uiTick) { repo.activeCards() }
+
+    val skipSplashBoot = remember { System.getProperty("tideloop.skipSplash") == "true" }
+    var showSplash by remember { mutableStateOf(!skipSplashBoot) }
+    var splashReplayKey by remember { mutableStateOf(0) }
 
     var dest by remember { mutableStateOf(TideNavDest.STUDY) }
     var activeMediaId by remember { mutableStateOf<String?>(null) }
@@ -94,6 +101,7 @@ fun TideLoopApp(
     // Jump straight to Capture when OS shares an image or link (Android Share Sheet)
     LaunchedEffect(bridge.incomingShareImage, bridge.incomingShareText) {
         if (bridge.incomingShareImage != null || !bridge.incomingShareText.isNullOrBlank()) {
+            showSplash = false
             dest = TideNavDest.CAPTURE
         }
     }
@@ -101,6 +109,12 @@ fun TideLoopApp(
     val tidePct = (snap.discipline.hp * 100) / snap.discipline.maxHp.coerceAtLeast(1)
     val tideLabel = DisciplineEngine.tideStatusLabel(snap.discipline)
     val overdueCount = activeCards.count { it.dueAtMs < System.currentTimeMillis() - 6 * 3600 * 1000L }
+    val goal = snap.discipline.dailyGoal.coerceAtLeast(1)
+    val done = snap.discipline.reviewedToday
+    val animGoalProgress by animateFloatAsState(
+        targetValue = (done.toFloat() / goal).coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing)
+    )
 
     ProvideTideTheme(snap.discipline.theme) {
         val p = LocalTidePalette.current
@@ -109,9 +123,13 @@ fun TideLoopApp(
                 val isWide = maxWidth >= 860.dp
 
                 val mainWorkspace: @Composable (Boolean) -> Unit = { compact ->
-                    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        // Slim Ebb-Tide Alert Bar (only when overdue)
-                        if (overdueCount > 0) {
+                    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                        // Slim Animated Ebb-Tide Alert Bar
+                        AnimatedVisibility(
+                            visible = overdueCount > 0,
+                            enter = expandVertically(tween(240)) + fadeIn(tween(220)),
+                            exit = shrinkVertically(tween(200)) + fadeOut(tween(160))
+                        ) {
                             Surface(
                                 color = p.warnSoft,
                                 shape = RoundedCornerShape(12.dp),
@@ -129,64 +147,79 @@ fun TideLoopApp(
                                         color = p.textPrimary,
                                         modifier = Modifier.weight(1f)
                                     )
-                                    if (dest != TideNavDest.STUDY) {
-                                        Spacer(Modifier.width(10.dp))
-                                        Text(
-                                            "去复习 →",
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = p.warn,
-                                            maxLines = 1,
-                                            softWrap = false,
-                                            modifier = Modifier.clickable { dest = TideNavDest.STUDY }
-                                        )
+                                    AnimatedVisibility(visible = dest != TideNavDest.STUDY) {
+                                        Row {
+                                            Spacer(Modifier.width(10.dp))
+                                            Text(
+                                                "去复习 →",
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = p.warn,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                modifier = Modifier.tideSpringClickable(pressScale = 0.92f) { dest = TideNavDest.STUDY }
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
 
-                        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                            when (dest) {
-                                TideNavDest.STUDY -> StudyWorkspace(
-                                    repo = repo, bridge = bridge, uiTick = uiTick,
-                                    onMutated = ::handleMutated,
-                                    onGoCapture = { dest = TideNavDest.CAPTURE },
-                                    compact = compact
-                                )
-                                TideNavDest.CAPTURE -> CaptureWorkspace(
-                                    repo = repo, bridge = bridge, uiTick = uiTick,
-                                    decodeBitmap = decodeBitmap,
-                                    onMutated = ::handleMutated,
-                                    onOpenInTheater = { media: MediaSource ->
-                                        activeMediaId = media.id
-                                        dest = TideNavDest.THEATER
-                                    },
-                                    compact = compact
-                                )
-                                TideNavDest.THEATER -> TheaterWorkspace(
-                                    repo = repo, bridge = bridge, uiTick = uiTick,
-                                    activeMediaId = activeMediaId,
-                                    onSelectMedia = { activeMediaId = it },
-                                    onMutated = ::handleMutated,
-                                    compact = compact
-                                )
-                                TideNavDest.ASSESS -> AssessmentWorkspace(
-                                    repo = repo, bridge = bridge, uiTick = uiTick,
-                                    onMutated = ::handleMutated,
-                                    onGoBooks = { vaultInitialTab = "books"; dest = TideNavDest.VAULT },
-                                    compact = compact
-                                )
-                                TideNavDest.VAULT -> VaultAnalyticsWorkspace(
-                                    repo = repo, bridge = bridge, uiTick = uiTick,
-                                    initialSubTab = vaultInitialTab,
-                                    onMutated = ::handleMutated,
-                                    compact = compact
-                                )
-                                TideNavDest.SYNC -> SyncSettingsWorkspace(
-                                    repo = repo, bridge = bridge, uiTick = uiTick,
-                                    onMutated = ::handleMutated,
-                                    compact = compact
-                                )
+                        // Direction-Aware Smooth Workspace Switcher
+                        AnimatedContent(
+                            targetState = dest,
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                            transitionSpec = {
+                                val dir = if (targetState.ordinal >= initialState.ordinal) 1 else -1
+                                (slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { dir * (it / 16) } +
+                                    fadeIn(tween(240))) togetherWith
+                                    (slideOutHorizontally(tween(190, easing = FastOutSlowInEasing)) { -dir * (it / 22) } +
+                                        fadeOut(tween(150)))
+                            }
+                        ) { currentDest ->
+                            Box(modifier = Modifier.fillMaxSize()) {
+                                when (currentDest) {
+                                    TideNavDest.STUDY -> StudyWorkspace(
+                                        repo = repo, bridge = bridge, uiTick = uiTick,
+                                        onMutated = ::handleMutated,
+                                        onGoCapture = { dest = TideNavDest.CAPTURE },
+                                        compact = compact
+                                    )
+                                    TideNavDest.CAPTURE -> CaptureWorkspace(
+                                        repo = repo, bridge = bridge, uiTick = uiTick,
+                                        decodeBitmap = decodeBitmap,
+                                        onMutated = ::handleMutated,
+                                        onOpenInTheater = { media: MediaSource ->
+                                            activeMediaId = media.id
+                                            dest = TideNavDest.THEATER
+                                        },
+                                        compact = compact
+                                    )
+                                    TideNavDest.THEATER -> TheaterWorkspace(
+                                        repo = repo, bridge = bridge, uiTick = uiTick,
+                                        activeMediaId = activeMediaId,
+                                        onSelectMedia = { activeMediaId = it },
+                                        onMutated = ::handleMutated,
+                                        compact = compact
+                                    )
+                                    TideNavDest.ASSESS -> AssessmentWorkspace(
+                                        repo = repo, bridge = bridge, uiTick = uiTick,
+                                        onMutated = ::handleMutated,
+                                        onGoBooks = { vaultInitialTab = "books"; dest = TideNavDest.VAULT },
+                                        compact = compact
+                                    )
+                                    TideNavDest.VAULT -> VaultAnalyticsWorkspace(
+                                        repo = repo, bridge = bridge, uiTick = uiTick,
+                                        initialSubTab = vaultInitialTab,
+                                        onMutated = ::handleMutated,
+                                        compact = compact
+                                    )
+                                    TideNavDest.SYNC -> SyncSettingsWorkspace(
+                                        repo = repo, bridge = bridge, uiTick = uiTick,
+                                        onMutated = ::handleMutated,
+                                        compact = compact
+                                    )
+                                }
                             }
                         }
                     }
@@ -208,27 +241,43 @@ fun TideLoopApp(
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                                         bridge.logoBitmap?.let { bmp ->
-                                            Image(bmp, "记汐 TideLoop", modifier = Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)))
+                                            Image(
+                                                bmp,
+                                                "记汐 TideLoop",
+                                                modifier = Modifier
+                                                    .size(38.dp)
+                                                    .tideSpringClickable(pressScale = 0.90f) { splashReplayKey++; showSplash = true }
+                                                    .clip(RoundedCornerShape(10.dp))
+                                            )
                                         }
                                         Column {
                                             Text("记汐 TideLoop", fontSize = 16.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, color = p.textPrimary)
                                             Text("${snap.profile.cefrLevel} · ${snap.profile.estimatedVocab} 词", fontSize = 10.sp, color = p.textSecondary)
                                         }
                                     }
-                                    IconButton(
-                                        onClick = {
-                                            val next = if (snap.discipline.theme == "dark") "default" else "dark"
-                                            repo.updateDiscipline { it.copy(theme = next) }
-                                            uiTick++
-                                        },
-                                        modifier = Modifier.size(32.dp).clip(CircleShape).background(p.bgCard)
+                                    Box(
+                                        modifier = Modifier
+                                            .size(32.dp)
+                                            .tideSpringClickable(pressScale = 0.88f) {
+                                                val next = if (snap.discipline.theme == "dark") "default" else "dark"
+                                                repo.updateDiscipline { it.copy(theme = next) }
+                                                uiTick++
+                                            }
+                                            .clip(CircleShape)
+                                            .background(p.bgCard),
+                                        contentAlignment = Alignment.Center
                                     ) {
                                         Icon(if (p.isDark) TideIcons.Sun else TideIcons.Moon, null, tint = p.textPrimary, modifier = Modifier.size(16.dp))
                                     }
                                 }
 
-                                // Signature #10 Architectural Archway Tide-Level Card
-                                TravertineCard(radius = 18.dp, fill = p.bgCard, elevation = 1.dp) {
+                                // Signature #10 3D Architectural Archway Tide-Level Card (click to replay splash)
+                                TravertineCard(
+                                    modifier = Modifier.tideSpringClickable(pressScale = 0.97f) { splashReplayKey++; showSplash = true },
+                                    radius = 18.dp,
+                                    fill = p.bgCard,
+                                    elevation = 2.dp
+                                ) {
                                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                             ArchTideGaugeCanvas(tidePercent = tidePct, modifier = Modifier.size(64.dp))
@@ -247,15 +296,13 @@ fun TideLoopApp(
                                                 }
                                             }
                                         }
-                                        val goal = snap.discipline.dailyGoal.coerceAtLeast(1)
-                                        val done = snap.discipline.reviewedToday
                                         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                                 Text("今日目标", fontSize = 10.sp, color = p.textSecondary)
                                                 Text("$done / $goal", fontSize = 10.sp, fontFamily = FontFamily.Monospace, color = p.textPrimary)
                                             }
                                             LinearProgressIndicator(
-                                                progress = { (done.toFloat() / goal).coerceIn(0f, 1f) },
+                                                progress = { animGoalProgress },
                                                 modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(99.dp)),
                                                 color = p.accent,
                                                 trackColor = p.bgSubtle
@@ -264,17 +311,24 @@ fun TideLoopApp(
                                     }
                                 }
 
-                                // Unified 6-Module Navigation List
+                                // Unified 6-Module Animated Navigation List
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f)) {
                                     TideNavDest.entries.forEach { item ->
                                         val selected = dest == item
                                         val badge = if (item == TideNavDest.STUDY) dueCards.size else 0
+                                        val navBg by animateColorAsState(if (selected) p.accentDeep else Color.Transparent, tween(210))
+                                        val navFg by animateColorAsState(if (selected) Color.White else p.textPrimary, tween(210))
+                                        val iconTint by animateColorAsState(if (selected) Color.White else p.textSecondary, tween(210))
+                                        val iconScale by animateFloatAsState(
+                                            if (selected) 1.08f else 1f,
+                                            spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
+                                        )
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
+                                                .tideSpringClickable(pressScale = 0.96f) { dest = item }
                                                 .clip(RoundedCornerShape(12.dp))
-                                                .background(if (selected) p.accentDeep else Color.Transparent)
-                                                .clickable { dest = item }
+                                                .background(navBg)
                                                 .padding(horizontal = 12.dp, vertical = 10.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.SpaceBetween
@@ -283,14 +337,14 @@ fun TideLoopApp(
                                                 Icon(
                                                     item.icon,
                                                     contentDescription = item.label,
-                                                    tint = if (selected) Color.White else p.textSecondary,
-                                                    modifier = Modifier.size(18.dp)
+                                                    tint = iconTint,
+                                                    modifier = Modifier.size(18.dp).graphicsLayer { scaleX = iconScale; scaleY = iconScale }
                                                 )
                                                 Text(
                                                     item.label,
                                                     fontSize = 13.sp,
                                                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                                    color = if (selected) Color.White else p.textPrimary
+                                                    color = navFg
                                                 )
                                             }
                                             if (badge > 0) {
@@ -312,7 +366,7 @@ fun TideLoopApp(
                                     color = p.bgCard,
                                     shape = RoundedCornerShape(12.dp),
                                     border = BorderStroke(1.dp, p.border),
-                                    modifier = Modifier.fillMaxWidth().clickable {
+                                    modifier = Modifier.fillMaxWidth().tideSpringClickable(pressScale = 0.96f) {
                                         if (snap.accessToken.isNotBlank()) triggerSync("手动同步") else dest = TideNavDest.SYNC
                                     }
                                 ) {
@@ -345,9 +399,14 @@ fun TideLoopApp(
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Column {
-                                    Text(dest.label, fontSize = 22.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, color = p.textPrimary)
-                                    Text(bridge.platformLabel, fontSize = 11.sp, color = p.textSecondary)
+                                AnimatedContent(
+                                    targetState = dest,
+                                    transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(120)) }
+                                ) { cur ->
+                                    Column {
+                                        Text(cur.label, fontSize = 22.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, color = p.textPrimary)
+                                        Text(bridge.platformLabel, fontSize = 11.sp, color = p.textSecondary)
+                                    }
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                     AccentBadge("待复习 ${dueCards.size}", tint = p.accentSoft, fg = p.accentDeep)
@@ -360,7 +419,7 @@ fun TideLoopApp(
                         }
                     }
                 } else {
-                    // MOBILE / ANDROID LAYOUT: Compact Arch Top Bar + Content + 6-Icon Vector Bottom Bar
+                    // MOBILE / ANDROID LAYOUT: Elevated 3D Arch Top Card + Animated Bottom Nav Bar
                     Scaffold(
                         containerColor = p.bgCanvas,
                         bottomBar = {
@@ -372,18 +431,32 @@ fun TideLoopApp(
                                     TideNavDest.entries.forEach { item ->
                                         val selected = dest == item
                                         val badge = if (item == TideNavDest.STUDY) dueCards.size else 0
+                                        val pillBg by animateColorAsState(if (selected) p.accentSoft else Color.Transparent, tween(210))
+                                        val itemTint by animateColorAsState(if (selected) p.accentDeep else p.textSecondary, tween(210))
+                                        val iconScale by animateFloatAsState(
+                                            if (selected) 1.12f else 1f,
+                                            spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
+                                        )
                                         Column(
                                             modifier = Modifier
                                                 .weight(1f)
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .background(if (selected) p.accentSoft else Color.Transparent)
-                                                .clickable { dest = item }
+                                                .tideSpringClickable(pressScale = 0.90f) { dest = item }
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(pillBg)
                                                 .padding(vertical = 5.dp),
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                             verticalArrangement = Arrangement.spacedBy(2.dp)
                                         ) {
                                             Box(contentAlignment = Alignment.TopEnd) {
-                                                Icon(item.icon, item.label, tint = if (selected) p.accentDeep else p.textSecondary, modifier = Modifier.padding(horizontal = 6.dp).size(19.dp))
+                                                Icon(
+                                                    item.icon,
+                                                    item.label,
+                                                    tint = itemTint,
+                                                    modifier = Modifier
+                                                        .padding(horizontal = 6.dp)
+                                                        .size(19.dp)
+                                                        .graphicsLayer { scaleX = iconScale; scaleY = iconScale }
+                                                )
                                                 if (badge > 0) {
                                                     Box(
                                                         modifier = Modifier
@@ -397,7 +470,7 @@ fun TideLoopApp(
                                                     }
                                                 }
                                             }
-                                            Text(item.shortLabel, fontSize = 10.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, color = if (selected) p.accentDeep else p.textSecondary, maxLines = 1)
+                                            Text(item.shortLabel, fontSize = 10.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, color = itemTint, maxLines = 1, softWrap = false)
                                         }
                                     }
                                 }
@@ -405,34 +478,64 @@ fun TideLoopApp(
                         }
                     ) { innerPad ->
                         Column(
-                            modifier = Modifier.fillMaxSize().padding(innerPad).padding(horizontal = 14.dp, vertical = 10.dp),
+                            modifier = Modifier.fillMaxSize().padding(innerPad).padding(horizontal = 13.dp, vertical = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            TravertineCard(radius = 16.dp, elevation = 1.dp) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        ArchTideGaugeCanvas(tidePercent = tidePct, modifier = Modifier.size(36.dp))
-                                        Column {
-                                            Text("记汐 TideLoop", fontSize = 14.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, color = p.textPrimary)
-                                            Text("${snap.profile.cefrLevel} · 待复习 ${dueCards.size} · 连汐 ${snap.discipline.streak}天", fontSize = 10.sp, color = p.textSecondary)
+                            // Elevated Mobile Architectural Status Card (with embedded goal bar & replay-splash trigger)
+                            TravertineCard(radius = 18.dp, elevation = 2.dp) {
+                                Column {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .tideSpringClickable(pressScale = 0.96f) { splashReplayKey++; showSplash = true },
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            ArchTideGaugeCanvas(tidePercent = tidePct, modifier = Modifier.size(44.dp))
+                                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                    Text("记汐 TideLoop", fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, color = p.textPrimary, maxLines = 1, softWrap = false)
+                                                    AccentBadge(snap.profile.cefrLevel, tint = p.accentSoft, fg = p.accentDeep)
+                                                }
+                                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                    Text("待复习 ${dueCards.size}", fontSize = 10.sp, color = p.textSecondary, maxLines = 1)
+                                                    Text("· 连汐 ${snap.discipline.streak}天", fontSize = 10.sp, color = p.textSecondary, maxLines = 1)
+                                                    Text("· ${snap.discipline.coins}币", fontSize = 10.sp, color = p.textSecondary, maxLines = 1)
+                                                }
+                                            }
+                                        }
+                                        Spacer(Modifier.width(6.dp))
+                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            AccentBadge("$tidePct%", tint = if (tidePct < 35) p.warnSoft else p.accentSoft, fg = if (tidePct < 35) p.warn else p.accentDeep)
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(30.dp)
+                                                    .tideSpringClickable(pressScale = 0.88f) {
+                                                        val next = if (snap.discipline.theme == "dark") "default" else "dark"
+                                                        repo.updateDiscipline { it.copy(theme = next) }
+                                                        uiTick++
+                                                    }
+                                                    .clip(CircleShape)
+                                                    .background(p.bgWell),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(if (p.isDark) TideIcons.Sun else TideIcons.Moon, null, tint = p.textPrimary, modifier = Modifier.size(15.dp))
+                                            }
                                         }
                                     }
-                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        AccentBadge("$tidePct%", tint = if (tidePct < 35) p.warnSoft else p.accentSoft, fg = if (tidePct < 35) p.warn else p.accentDeep)
-                                        IconButton(
-                                            onClick = {
-                                                val next = if (snap.discipline.theme == "dark") "default" else "dark"
-                                                repo.updateDiscipline { it.copy(theme = next) }
-                                                uiTick++
-                                            },
-                                            modifier = Modifier.size(30.dp).clip(CircleShape).background(p.bgWell)
-                                        ) {
-                                            Icon(if (p.isDark) TideIcons.Sun else TideIcons.Moon, null, tint = p.textPrimary, modifier = Modifier.size(15.dp))
-                                        }
+                                    // Slim animated tide goal progress track integrated into card bottom
+                                    Box(modifier = Modifier.fillMaxWidth().height(3.dp).background(p.bgSubtle.copy(alpha = 0.7f))) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxHeight()
+                                                .fillMaxWidth(animGoalProgress)
+                                                .background(if (tidePct < 35) p.warn else p.accent)
+                                        )
                                     }
                                 }
                             }
@@ -443,8 +546,12 @@ fun TideLoopApp(
                     }
                 }
 
-                // Debt-Lock Modal when HP hits 0
-                if (snap.discipline.penaltyActive) {
+                // Animated Debt-Lock Modal when HP hits 0
+                AnimatedVisibility(
+                    visible = snap.discipline.penaltyActive,
+                    enter = fadeIn(tween(240)) + scaleIn(initialScale = 0.94f, animationSpec = tween(240)),
+                    exit = fadeOut(tween(180)) + scaleOut(targetScale = 0.94f, animationSpec = tween(180))
+                ) {
                     Box(modifier = Modifier.fillMaxSize().background(Color(0x88000000)), contentAlignment = Alignment.Center) {
                         TravertineCard(modifier = Modifier.widthIn(max = 380.dp).padding(20.dp), radius = 22.dp) {
                             Column(modifier = Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -463,19 +570,35 @@ fun TideLoopApp(
                     }
                 }
 
-                // Floating Status Toast
-                toastMsg?.let { msg ->
-                    Box(
-                        modifier = Modifier.fillMaxSize().padding(bottom = if (isWide) 24.dp else 78.dp, end = 24.dp),
-                        contentAlignment = if (isWide) Alignment.BottomEnd else Alignment.BottomCenter
+                // Animated Floating Status Toast
+                AnimatedVisibility(
+                    visible = toastMsg != null,
+                    modifier = Modifier.align(if (isWide) Alignment.BottomEnd else Alignment.BottomCenter).padding(bottom = if (isWide) 24.dp else 82.dp, end = if (isWide) 24.dp else 0.dp),
+                    enter = slideInVertically(spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)) { it } + fadeIn(tween(200)),
+                    exit = slideOutVertically(tween(200)) { it / 2 } + fadeOut(tween(180))
+                ) {
+                    Surface(
+                        color = p.accentDeep,
+                        shape = RoundedCornerShape(12.dp),
+                        shadowElevation = 6.dp
                     ) {
-                        Surface(
-                            color = p.accentDeep,
-                            shape = RoundedCornerShape(12.dp),
-                            shadowElevation = 6.dp
-                        ) {
-                            Text(msg, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                        }
+                        Text(toastMsg.orEmpty(), modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    }
+                }
+
+                // 3-Act Nordic Architectural Splash Overlay (fades & zooms gently into the studio)
+                AnimatedVisibility(
+                    visible = showSplash,
+                    enter = fadeIn(tween(180)),
+                    exit = fadeOut(tween(380, easing = FastOutSlowInEasing)) + scaleOut(targetScale = 1.045f, animationSpec = tween(380, easing = FastOutSlowInEasing))
+                ) {
+                    key(splashReplayKey) {
+                        TideSplashOverlay(
+                            tidePercent = tidePct,
+                            dueCount = dueCards.size,
+                            streakDays = snap.discipline.streak,
+                            onFinished = { showSplash = false }
+                        )
                     }
                 }
             }
