@@ -1,3 +1,4 @@
+import glob
 import json
 import os
 import secrets
@@ -26,7 +27,7 @@ from .tts_engine import synthesize_speech
 from .wordbooks_data import ASSESSMENT_BANK, BUILTIN_MEDIA, WORDBOOKS
 from .worthiness import extract_worthy_vocabulary
 
-app = FastAPI(title="LexiFlow v2.0 Studio & Sync Server", version="2.0.0")
+app = FastAPI(title="JiXi TideLoop Sync Server", version="1.0.2")
 
 app.add_middleware(
     CORSMiddleware,
@@ -37,7 +38,6 @@ app.add_middleware(
 )
 
 WEB_DIST_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "web-app", "dist"))
-WEB_FALLBACK_HTML = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "web-app", "LexiFlow-Web.html"))
 
 if os.path.isdir(os.path.join(WEB_DIST_DIR, "assets")):
     app.mount("/assets", StaticFiles(directory=os.path.join(WEB_DIST_DIR, "assets")), name="assets")
@@ -254,10 +254,13 @@ def health():
 def _find_android_apk() -> Optional[str]:
     base = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
     root_dir = os.path.abspath(os.path.join(base, ".."))
+    installer_apks = sorted(glob.glob(os.path.join(root_dir, "installers", "*.apk")), reverse=True)
+    root_apks = sorted(glob.glob(os.path.join(root_dir, "*.apk")), reverse=True)
     candidates = [
+        *installer_apks,
         os.path.join(base, "android-app", "build", "outputs", "apk", "debug", "android-app-debug.apk"),
-        os.path.join(root_dir, "记汐-TideLoop-Android-v1.0.0.apk"),
         os.path.join(base, "android-app", "build", "outputs", "apk", "release", "android-app-release.apk"),
+        *root_apks,
     ]
     for p in candidates:
         if os.path.isfile(p):
@@ -363,8 +366,6 @@ def serve_web_app():
     dist_idx = os.path.join(WEB_DIST_DIR, "index.html")
     if os.path.exists(dist_idx):
         return FileResponse(dist_idx, media_type="text/html", headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
-    if os.path.exists(WEB_FALLBACK_HTML):
-        return FileResponse(WEB_FALLBACK_HTML, media_type="text/html")
     return HTMLResponse("<h1>JiXi TideLoop Sync Server Running</h1><p>Open /docs for API documentation.</p>")
 
 

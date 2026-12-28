@@ -1,14 +1,41 @@
-# LexiFlow v2.0 Studio — 全功能智能沉浸式英语学习平台
+# 记汐 TideLoop v1.0.2 — 源码仓库说明
 
-## 30 秒开箱即用
-1. **Windows 桌面客户端**：直接双击根目录 **`启动 LexiFlow 桌面客户端.bat`**，自动启动本地 AI/OCR/同步引擎并打开独立原生桌面窗口。
-2. **电脑 + 手机/平板多端扫码即连（PWA）**：双击 `sync-server/start-windows.bat` 或根目录 **`启动 LexiFlow 多端服务 (电脑+手机扫码).bat`**，进入「多端云同步」标签页，用手机扫描二维码即可在手机浏览器打开（支持添加到主屏幕作为独立 App 离线使用）。
-3. **离线单文件直开**：直接双击 `web-app/LexiFlow-Web.html` 即可在浏览器离线使用完整版 v2.0 界面与 FSRS-5 记忆引擎。
+纯原生跨端英语记忆工作台（北欧建筑极简 × 拱门与潮汐阶梯设计体系）。
 
-## 核心功能
-- **本地神经网络 OCR 截图提词 + 框选裁切**：支持一键截取电脑屏幕、`Ctrl+V` 粘贴、拖入图片、手机拍照、拖动鼠标框选区域；内置 RapidOCR 引擎，无需配置密钥即可直接识别图片英文。
-- **YouTube / B站 / 外刊 / 字幕智能 `i+1` 提词**：自动抓取字幕与正文，结合词形还原、`wordfreq` 词频分级、120+ 地道习语识别及权威双语词典，精准推荐符合你水平的黄金 `i+1` 词汇。
-- **视听精读剧场**：支持 YouTube 内嵌同步跳转、全文连播、单句循环精听、纯英/双语/译文遮罩模式，点击文稿中任意英文单词即可查词并带原句一键收录。
-- **CAT / 2PL-IRT 自适应水平评估**：15/30 题动态自适应测评，测算 CEFR 等级（`A1`–`C2`）、词汇量、五维雷达图、考纲对标及盲区生词一键入库。
-- **FSRS-5 记忆曲线 + 6 本权威词书 + 5 种学习模式**：语境闪卡、原句完形、盲听听写（Neural TTS）、跟读发音匹配度评测、短文串联记忆、3 种白噪音、番茄钟、全英沉浸与全屏禅意模式。
-- **多端实时云同步 & 浏览器扩展 (`extension/`)**：支持 WebSocket 实时增量同步、GitHub 私有 Gist 与坚果云 WebDAV 私人云同步；Chrome/Edge 加载 `extension/` 后支持 `Alt + 划词` 即时查词与 YouTube 字幕采集。
+## 仓库目录结构
+| 目录 | 说明 |
+| --- | --- |
+| `shared-core/` | Kotlin Multiplatform 共享核心：FSRS-5 记忆引擎、领域模型、增量同步客户端（`/v1/sync/pull` & `/v1/sync/push`）、全量 6 大 Compose 跨端界面、三幕式拱门开屏动画与 3D 呼吸潮汐仪表盘 |
+| `android-app/` | 100% 纯原生 Android 客户端（Kotlin + Jetpack Compose，零 WebView 套壳），接入 Share Sheet、相机拍词、相册选图框选 OCR、剪贴板、三级极速 TTS 与 Android 12+ 原生暖砂白启动屏 |
+| `windows-app/` | 100% 纯原生 Windows 客户端（Kotlin + Compose Desktop / Skia GPU，零 WebView 套壳），接入剪贴板读图、截屏 OCR 与 SAPI/MediaPlayer 语音 |
+| `web-app/` | 独立 React + Vite + TypeScript PWA 前端（已构建至 `web-app/dist/`），与原生端视觉和交互 100% 对齐 |
+| `sync-server/` | FastAPI 同步与 AI/OCR/TTS 服务（SQLite 游标增量同步、`version + updatedAtMs` LWW 冲突处理、RapidOCR、YouTube/网页字幕抓取与 `/download/android.apk` 分发） |
+| `extension/` | Chrome / Edge MV3 浏览器扩展，支持网页右键划词与 YouTube 字幕页一键推送至服务端 |
+| `scripts/` | 图标生成脚本（`generate_icons.py`） |
+
+## 本地测试与构建
+
+### 1. 同步服务端单元测试
+```powershell
+cd sync-server
+.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+### 2. Web 端构建
+```powershell
+cd web-app
+npm run build
+```
+
+### 3. 共享核心测试、Android APK 与 Windows 安装包
+```powershell
+$env:JAVA_HOME="D:\Apps\jdk21"
+$env:ANDROID_HOME="D:\Apps\Android"
+$env:GRADLE_USER_HOME="D:\Apps\gradle"
+.\gradlew.bat :shared-core:desktopTest :android-app:assembleDebug :windows-app:createDistributable :windows-app:packageExe :windows-app:packageMsi
+```
+
+### 4. 快速启动
+- **Windows 桌面端**：双击上层目录的 `启动 记汐 TideLoop Windows 原生客户端.bat`，或安装 `../installers/记汐-TideLoop-Windows-v1.0.2.msi`。
+- **服务端 + Web 端**：双击上层目录的 `启动 记汐 TideLoop 同步服务与 Web 端.bat`（监听 `http://0.0.0.0:8787`）。
+- **最新发布页**：https://github.com/luvistiu-lab/JiXi-TideLoop/releases/tag/v1.0.2
