@@ -68,6 +68,26 @@ fun SyncSettingsWorkspace(
                     )
                 }
                 TideOutlinedField(serverUrl, { serverUrl = it }, "同步服务器地址（手机真机填电脑局域网 IP:8787）", Modifier.fillMaxWidth())
+                if (bridge.shortPlatformTag == "Android" && (serverUrl.contains("127.0.0.1") || serverUrl.contains("localhost"))) {
+                    Surface(
+                        color = p.warnSoft,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, p.warn.copy(alpha = 0.55f))
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                "提示：手机真机无法通过 127.0.0.1 访问电脑服务，请改为同一 Wi-Fi 下的电脑局域网地址（例如 http://10.55.88.213:8787），或在模拟器使用 http://10.0.2.2:8787。",
+                                fontSize = 11.sp,
+                                lineHeight = 16.sp,
+                                color = p.textPrimary
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                SectionPillChip("填入局域网示例", selected = false, onClick = { serverUrl = "http://10.55.88.213:8787" })
+                                SectionPillChip("模拟器地址", selected = false, onClick = { serverUrl = "http://10.0.2.2:8787" })
+                            }
+                        }
+                    }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     TideOutlinedField(username, { username = it }, "用户名", Modifier.weight(1f))
                     TideOutlinedField(password, { password = it }, "密码", Modifier.weight(1f))

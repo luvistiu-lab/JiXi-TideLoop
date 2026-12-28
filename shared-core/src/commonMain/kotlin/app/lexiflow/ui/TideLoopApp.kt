@@ -125,14 +125,19 @@ fun TideLoopApp(
                                     Text(
                                         "退潮预警：有 $overdueCount 个词条逾期超 6 小时，完成复习即可涨潮回稳",
                                         fontSize = 12.sp,
-                                        color = p.textPrimary
+                                        lineHeight = 16.sp,
+                                        color = p.textPrimary,
+                                        modifier = Modifier.weight(1f)
                                     )
                                     if (dest != TideNavDest.STUDY) {
+                                        Spacer(Modifier.width(10.dp))
                                         Text(
                                             "去复习 →",
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = p.warn,
+                                            maxLines = 1,
+                                            softWrap = false,
                                             modifier = Modifier.clickable { dest = TideNavDest.STUDY }
                                         )
                                     }
@@ -366,17 +371,33 @@ fun TideLoopApp(
                                 ) {
                                     TideNavDest.entries.forEach { item ->
                                         val selected = dest == item
+                                        val badge = if (item == TideNavDest.STUDY) dueCards.size else 0
                                         Column(
                                             modifier = Modifier
+                                                .weight(1f)
                                                 .clip(RoundedCornerShape(10.dp))
                                                 .background(if (selected) p.accentSoft else Color.Transparent)
                                                 .clickable { dest = item }
-                                                .padding(horizontal = 10.dp, vertical = 5.dp),
+                                                .padding(vertical = 5.dp),
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                             verticalArrangement = Arrangement.spacedBy(2.dp)
                                         ) {
-                                            Icon(item.icon, item.label, tint = if (selected) p.accentDeep else p.textSecondary, modifier = Modifier.size(19.dp))
-                                            Text(item.shortLabel, fontSize = 10.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, color = if (selected) p.accentDeep else p.textSecondary)
+                                            Box(contentAlignment = Alignment.TopEnd) {
+                                                Icon(item.icon, item.label, tint = if (selected) p.accentDeep else p.textSecondary, modifier = Modifier.padding(horizontal = 6.dp).size(19.dp))
+                                                if (badge > 0) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .offset(x = 2.dp, y = (-3).dp)
+                                                            .clip(CircleShape)
+                                                            .background(p.warn)
+                                                            .padding(horizontal = 4.dp, vertical = 0.5.dp),
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        Text(if (badge > 99) "99" else "$badge", fontSize = 8.sp, lineHeight = 9.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                                    }
+                                                }
+                                            }
+                                            Text(item.shortLabel, fontSize = 10.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, color = if (selected) p.accentDeep else p.textSecondary, maxLines = 1)
                                         }
                                     }
                                 }

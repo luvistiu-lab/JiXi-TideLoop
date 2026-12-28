@@ -308,16 +308,21 @@ fun StudyWorkspace(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             AccentBadge(currentCard.cefrLevel, tint = p.accentSoft, fg = p.accentDeep)
-                            if (currentCard.sourceLabel.isNotBlank()) {
+                            if (currentCard.sourceLabel.isNotBlank() && !compact) {
                                 AccentBadge(currentCard.sourceLabel, tint = p.bgSubtle.copy(alpha = 0.7f), fg = p.textSecondary)
                             }
                             if (isNewCard && studyMode == StudyModeItem.CARD) {
                                 AccentBadge("新词 ${newStep + 1}/3", tint = p.successSoft, fg = p.success)
                             }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Spacer(Modifier.width(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                             if (!compact) {
                                 Text("稳定度 ${"%.1f".format(currentCard.stability)}d · 保持率 $retentionPct%", fontSize = 11.sp, color = p.textSecondary)
                             }
@@ -335,9 +340,9 @@ fun StudyWorkspace(
                                     repo.markKnownWord(currentCard.word)
                                     onMutated("已将「${currentCard.word}」标为掌握，后续不再推荐", true)
                                 },
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
                             ) {
-                                Text("标为掌握", fontSize = 11.sp, color = p.textSecondary)
+                                Text("标为掌握", fontSize = 11.sp, color = p.textSecondary, maxLines = 1, softWrap = false)
                             }
                         }
                     }
@@ -506,7 +511,7 @@ fun StudyWorkspace(
                             modifier = Modifier.fillMaxWidth().height(48.dp),
                             shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = p.accentDeep, contentColor = Color.White)
-                        ) { Text("记住了语境，进入词义速测 (2/3)", fontWeight = FontWeight.SemiBold) }
+                        ) { Text("记住了语境，进入词义速测 (2/3)", fontWeight = FontWeight.SemiBold, maxLines = 1) }
                     } else if (studyMode == StudyModeItem.CARD && isNewCard && newStep == 1 && !revealed) {
                         Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("速测：请选出「${currentCard.word}」最贴切的中文释义", fontSize = 12.sp, color = p.textSecondary, fontWeight = FontWeight.Medium)
@@ -536,13 +541,22 @@ fun StudyWorkspace(
                         }
                     } else if (effectiveReveal) {
                         Spacer(Modifier.height(2.dp))
-                        val ratings = listOf(
-                            Triple(1, "遗忘退潮", p.warn),
-                            Triple(2, "印象吃力", Color(0xFF8A7968)),
-                            Triple(3, "稳固涨潮", p.accent),
-                            Triple(4, "轻盈满潮", p.accentDeep)
-                        )
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        val ratings = if (compact) {
+                            listOf(
+                                Triple(1, "1 退潮", p.warn),
+                                Triple(2, "2 吃力", Color(0xFF8A7968)),
+                                Triple(3, "3 涨潮", p.accent),
+                                Triple(4, "4 满潮", p.accentDeep)
+                            )
+                        } else {
+                            listOf(
+                                Triple(1, "遗忘退潮", p.warn),
+                                Triple(2, "印象吃力", Color(0xFF8A7968)),
+                                Triple(3, "稳固涨潮", p.accent),
+                                Triple(4, "轻盈满潮", p.accentDeep)
+                            )
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp)) {
                             ratings.forEach { (grade, label, color) ->
                                 val ivl = FsrsEngine.formatInterval(FsrsEngine.previewIntervalDays(currentCard, grade))
                                 Column(
@@ -559,12 +573,12 @@ fun StudyWorkspace(
                                             )
                                             onMutated(msg ?: "已完成「${currentCard.word}」FSRS-5 调度", true)
                                         }
-                                        .padding(vertical = 12.dp, horizontal = 6.dp),
+                                        .padding(vertical = 12.dp, horizontal = 4.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(2.dp)
                                 ) {
-                                    Text("$grade · $label", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = if (compact) 11.sp else 13.sp, maxLines = 1)
-                                    Text(ivl, color = Color.White.copy(alpha = 0.85f), fontSize = 10.sp)
+                                    Text(if (compact) label else "$grade · $label", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = if (compact) 12.sp else 13.sp, maxLines = 1)
+                                    Text(ivl, color = Color.White.copy(alpha = 0.85f), fontSize = 10.sp, maxLines = 1)
                                 }
                             }
                         }

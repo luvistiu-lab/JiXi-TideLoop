@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -64,17 +65,33 @@ fun VaultAnalyticsWorkspace(
     val mastered = activeCards.count { it.stability >= 7.0 }
 
     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        // 4 KPI Summary Row
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            KpiStatCard("词库总词", "${activeCards.size}", p.textPrimary, Modifier.weight(1f))
-            KpiStatCard("当前待复习", "$dueCount", p.warn, Modifier.weight(1f))
-            KpiStatCard("平均保持率", "$avgRet%", p.success, Modifier.weight(1f))
-            KpiStatCard("稳固掌握", "$mastered", p.accentDeep, Modifier.weight(1f))
+        // 4 KPI Summary: 2x2 grid on compact mobile, 1x4 row on wide desktop
+        if (compact) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    KpiStatCard("词库总词", "${activeCards.size}", p.textPrimary, Modifier.weight(1f))
+                    KpiStatCard("当前待复习", "$dueCount", p.warn, Modifier.weight(1f))
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    KpiStatCard("平均保持率", "$avgRet%", p.success, Modifier.weight(1f))
+                    KpiStatCard("稳固掌握", "$mastered", p.accentDeep, Modifier.weight(1f))
+                }
+            }
+        } else {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                KpiStatCard("词库总词", "${activeCards.size}", p.textPrimary, Modifier.weight(1f))
+                KpiStatCard("当前待复习", "$dueCount", p.warn, Modifier.weight(1f))
+                KpiStatCard("平均保持率", "$avgRet%", p.success, Modifier.weight(1f))
+                KpiStatCard("稳固掌握", "$mastered", p.accentDeep, Modifier.weight(1f))
+            }
         }
 
         // Sub-tab Bar & Anki Export
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                modifier = if (compact) Modifier.weight(1f).horizontalScroll(rememberScrollState()) else Modifier,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 SectionPillChip("生词本管理", selected = subTab == "vault", onClick = { subTab = "vault" })
                 SectionPillChip("权威词书 (${books.size}本)", selected = subTab == "books", onClick = { subTab = "books" })
                 SectionPillChip("记忆曲线看板", selected = subTab == "analytics", onClick = { subTab = "analytics" })
@@ -97,9 +114,42 @@ fun VaultAnalyticsWorkspace(
 
         when (subTab) {
             "vault" -> {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TideOutlinedField(search, { search = it }, "搜索单词、释义或例句", Modifier.weight(1f))
-                    if (!compact) {
+                if (compact) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TideOutlinedField(search, { search = it }, "搜索单词、释义或例句", Modifier.fillMaxWidth())
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                listOf("all" to "全部", "starred" to "星标", "screenshot" to "截图", "youtube" to "视频").forEach { (k, lbl) ->
+                                    SectionPillChip(lbl, selected = filter == k, onClick = { filter = k })
+                                }
+                            }
+                            Spacer(Modifier.width(6.dp))
+                            OutlinedButton(
+                                onClick = {
+                                    val tsv = activeCards.joinToString("\n") { "${it.word}\t${it.phonetic}\t${it.meaning}\t${it.sentence}" }
+                                    val saved = bridge.exportTextFile("tideloop_anki.tsv", tsv)
+                                    onMutated(if (saved != null) "已导出至 $saved" else "已生成 Anki TSV (${activeCards.size} 条)", false)
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                modifier = Modifier.height(32.dp)
+                            ) {
+                                Icon(TideIcons.Download, null, modifier = Modifier.size(13.dp))
+                                Spacer(Modifier.width(3.dp))
+                                Text("导出", fontSize = 11.sp)
+                            }
+                        }
+                    }
+                } else {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        TideOutlinedField(search, { search = it }, "搜索单词、释义或例句", Modifier.weight(1f))
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             listOf("all" to "全部", "starred" to "星标", "screenshot" to "截图", "youtube" to "视频").forEach { (k, lbl) ->
                                 SectionPillChip(lbl, selected = filter == k, onClick = { filter = k })
@@ -121,10 +171,13 @@ fun VaultAnalyticsWorkspace(
                         TravertineCard(radius = 14.dp, elevation = 1.dp) {
                             Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Text(c.word, fontWeight = FontWeight.Bold, fontSize = 17.sp, fontFamily = FontFamily.Serif, color = p.textPrimary)
-                                        if (c.phonetic.isNotBlank()) Text(c.phonetic, fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = p.textSecondary)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text(c.word, fontWeight = FontWeight.Bold, fontSize = 17.sp, fontFamily = FontFamily.Serif, color = p.textPrimary, maxLines = 1)
+                                        if (!compact && c.phonetic.isNotBlank()) Text(c.phonetic, fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = p.textSecondary, maxLines = 1)
                                         AccentBadge(c.cefrLevel, tint = p.accentSoft, fg = p.accentDeep)
+                                    }
+                                    if (compact && c.phonetic.isNotBlank()) {
+                                        Text(c.phonetic, fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = p.textSecondary, maxLines = 1)
                                     }
                                     Text("${c.meaning} · 来源：${c.sourceLabel.ifBlank { c.sourceType }}", fontSize = 12.sp, color = p.textSecondary, maxLines = 1)
                                 }

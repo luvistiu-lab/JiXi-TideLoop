@@ -6,6 +6,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -193,18 +194,33 @@ fun CaptureWorkspace(
 
     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // Sub-tab switcher & i+1 Filter
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                CapSubTab.entries.forEach { t ->
-                    SectionPillChip(t.label, selected = capTab == t, onClick = { capTab = t })
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    modifier = if (compact) Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()) else Modifier,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    CapSubTab.entries.forEach { t ->
+                        SectionPillChip(t.label, selected = capTab == t, onClick = { capTab = t })
+                    }
+                }
+                if (!compact) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("i1" to "i+1 黄金区", "exam" to "考纲核心", "all" to "全部生词").forEach { (k, lbl) ->
+                            SectionPillChip(lbl, selected = filterMode == k, onClick = { filterMode = k })
+                        }
+                    }
                 }
             }
-            if (!compact) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (compact) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     listOf("i1" to "i+1 黄金区", "exam" to "考纲核心", "all" to "全部生词").forEach { (k, lbl) ->
                         SectionPillChip(lbl, selected = filterMode == k, onClick = { filterMode = k })
                     }
@@ -217,7 +233,17 @@ fun CaptureWorkspace(
                 Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     when (capTab) {
                         CapSubTab.OCR -> {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                if (bridge.canTakeCameraPhoto) {
+                                    Button(
+                                        onClick = { bridge.takeCameraPhoto() },
+                                        shape = RoundedCornerShape(10.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = p.accentDeep, contentColor = Color.White)
+                                    ) { Text("相机拍词", fontSize = 12.sp, maxLines = 1) }
+                                }
                                 if (bridge.supportsClipboardImage) {
                                     Button(
                                         onClick = {
@@ -232,13 +258,16 @@ fun CaptureWorkspace(
                                                         if (res.text.startsWith("http")) mediaUrl = res.text else mediaRaw = res.text
                                                         onMutated("已从剪贴板读取文本/链接", false)
                                                     }
-                                                    CapturedInputPayload.Empty -> onMutated("剪贴板为空，可先 Win+Shift+S 截屏或复制链接", false)
+                                                    CapturedInputPayload.Empty -> onMutated("剪贴板为空，可先截图或复制链接/文本", false)
                                                 }
                                             }
                                         },
                                         shape = RoundedCornerShape(10.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = p.accentDeep, contentColor = Color.White)
-                                    ) { Text("剪贴板读取", fontSize = 12.sp) }
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = if (bridge.canTakeCameraPhoto) p.accent else p.accentDeep,
+                                            contentColor = Color.White
+                                        )
+                                    ) { Text("剪贴板读取", fontSize = 12.sp, maxLines = 1) }
                                 }
                                 if (bridge.canCaptureScreen) {
                                     OutlinedButton(
@@ -252,10 +281,10 @@ fun CaptureWorkspace(
                                             }
                                         },
                                         shape = RoundedCornerShape(10.dp)
-                                    ) { Text("全屏截屏", fontSize = 12.sp) }
+                                    ) { Text("全屏截屏", fontSize = 12.sp, maxLines = 1) }
                                 }
                                 OutlinedButton(onClick = { bridge.pickImage() }, shape = RoundedCornerShape(10.dp)) {
-                                    Text(if (bridge.canCaptureScreen) "选择图片" else "相册选图", fontSize = 12.sp)
+                                    Text(if (bridge.canCaptureScreen) "选择图片" else "相册选图", fontSize = 12.sp, maxLines = 1)
                                 }
                                 OutlinedButton(
                                     onClick = {
@@ -265,7 +294,7 @@ fun CaptureWorkspace(
                                         }
                                     },
                                     shape = RoundedCornerShape(10.dp)
-                                ) { Text("样本图", fontSize = 12.sp) }
+                                ) { Text("样本图", fontSize = 12.sp, maxLines = 1) }
                             }
 
                             if (previewBmp != null) {

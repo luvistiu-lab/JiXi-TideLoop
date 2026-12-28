@@ -36,6 +36,9 @@ export const CloudSyncCenter: React.FC<Props> = ({
   showToast,
 }) => {
   const [lanUrls, setLanUrls] = useState<string[]>([]);
+  const [apkUrls, setApkUrls] = useState<string[]>([]);
+  const [apkQrUrl, setApkQrUrl] = useState<string>('');
+  const [apkSizeMb, setApkSizeMb] = useState<string>('');
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [srvUrlInput, setSrvUrlInput] = useState<string>(syncMeta.serverUrl);
   const [usernameInput, setUsernameInput] = useState<string>(syncMeta.username);
@@ -44,7 +47,7 @@ export const CloudSyncCenter: React.FC<Props> = ({
   const [cloudBusy, setCloudBusy] = useState<boolean>(false);
 
   useEffect(() => {
-    apiJson<{ lanUrls: string[] }>(syncMeta.serverUrl, '/v1/system/info')
+    apiJson<{ lanUrls: string[]; apkAvailable?: boolean; apkUrls?: string[]; apkSizeBytes?: number }>(syncMeta.serverUrl, '/v1/system/info')
       .then((res) => {
         const urls = res.lanUrls || [];
         setLanUrls(urls);
@@ -52,6 +55,14 @@ export const CloudSyncCenter: React.FC<Props> = ({
         QRCode.toDataURL(target, { width: 176, margin: 1 })
           .then(setQrDataUrl)
           .catch(() => {});
+        const aUrls = res.apkUrls || [];
+        setApkUrls(aUrls);
+        if (res.apkAvailable && aUrls.length > 0) {
+          setApkSizeMb(res.apkSizeBytes ? (res.apkSizeBytes / (1024 * 1024)).toFixed(1) : '10.8');
+          QRCode.toDataURL(aUrls[0], { width: 176, margin: 1 })
+            .then(setApkQrUrl)
+            .catch(() => {});
+        }
       })
       .catch(() => {
         QRCode.toDataURL(window.location.origin, { width: 176, margin: 1 })
@@ -109,21 +120,43 @@ export const CloudSyncCenter: React.FC<Props> = ({
   return (
     <div className="flex flex-col gap-4 fade-in">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        {/* Mobile QR Connection */}
+        {/* Mobile QR Connection + Android Native APK Download */}
         <div className="lg:col-span-5 surface-card rounded-2xl p-5 flex flex-col gap-3">
           <div className="flex items-center gap-2">
             <Smartphone className="w-5 h-5 text-[var(--accent)]" />
-            <h3 className="font-bold text-sm">手机 / 平板扫码即连 (PWA 跨端)</h3>
+            <h3 className="font-bold text-sm">手机端安装与扫码直连</h3>
           </div>
+
+          {apkQrUrl && (
+            <div className="surface-well rounded-2xl p-3.5 flex flex-col sm:flex-row items-center gap-3.5 border border-[var(--accent)]/40">
+              <img src={apkQrUrl} alt="Android APK QR" className="w-28 h-28 rounded-xl bg-white p-1.5 shrink-0" />
+              <div className="flex flex-col gap-1.5 text-xs min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <span className="font-bold">Android 原生 APK 扫码直装</span>
+                  <span className="badge-accent px-1.5 py-0.5 rounded text-[10px] font-mono">{apkSizeMb} MB</span>
+                </div>
+                <span className="text-[11px] text-muted leading-snug">
+                  手机连同一 Wi-Fi 用系统相机/浏览器扫码，即可下载安装纯原生 Jetpack Compose 客户端。
+                </span>
+                <a
+                  href={apkUrls[0] || '/download/android.apk'}
+                  className="btn-accent px-3 py-1.5 rounded-lg text-[11px] font-semibold inline-flex items-center justify-center w-fit mt-0.5"
+                >
+                  直接下载 Android .apk
+                </a>
+              </div>
+            </div>
+          )}
+
           <p className="text-xs text-muted leading-relaxed">
-            确保手机与电脑处于同一 Wi-Fi 下，用手机相机或微信扫描下方二维码即可打开完整版 记汐 TideLoop，并在浏览器菜单选择「添加到主屏幕」作为原生 App 使用。
+            或扫码打开 记汐 TideLoop Web/PWA 移动版（iOS Safari / 鸿蒙 / 安卓浏览器均支持「添加到主屏幕」）。
           </p>
-          <div className="flex flex-col sm:flex-row items-center gap-4 surface-subtle rounded-2xl p-4">
-            {qrDataUrl && <img src={qrDataUrl} alt="LAN QR" className="w-36 h-36 rounded-xl bg-white p-1.5 shrink-0" />}
+          <div className="flex flex-col sm:flex-row items-center gap-4 surface-subtle rounded-2xl p-3.5">
+            {qrDataUrl && <img src={qrDataUrl} alt="LAN QR" className="w-28 h-28 rounded-xl bg-white p-1.5 shrink-0" />}
             <div className="flex flex-col gap-1.5 text-xs min-w-0">
               <span className="font-semibold">可用局域网地址：</span>
               {lanUrls.length > 0 ? (
-                lanUrls.map((u) => (
+                lanUrls.slice(0, 3).map((u) => (
                   <code key={u} className="surface-card px-2 py-1 rounded text-[11px] font-mono break-all">
                     {u}
                   </code>
@@ -133,8 +166,8 @@ export const CloudSyncCenter: React.FC<Props> = ({
                   {window.location.origin}
                 </code>
               )}
-              <span className="text-[11px] text-muted mt-1">
-                如云端部署至 Render / Railway / Fly.io，填入公网 HTTPS 地址即可随时随地跨网同步。
+              <span className="text-[11px] text-muted mt-0.5">
+                Android 客户端「多端与设置」里填入上方地址即可实时双向增量同步。
               </span>
             </div>
           </div>

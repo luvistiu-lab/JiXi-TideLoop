@@ -251,16 +251,47 @@ def health():
     return {"status": "ok", "service": "lexiflow-sync-server", "version": "2.0.0"}
 
 
+def _find_android_apk() -> Optional[str]:
+    base = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+    root_dir = os.path.abspath(os.path.join(base, ".."))
+    candidates = [
+        os.path.join(base, "android-app", "build", "outputs", "apk", "debug", "android-app-debug.apk"),
+        os.path.join(root_dir, "记汐-TideLoop-Android-v1.0.0.apk"),
+        os.path.join(base, "android-app", "build", "outputs", "apk", "release", "android-app-release.apk"),
+    ]
+    for p in candidates:
+        if os.path.isfile(p):
+            return p
+    return None
+
+
 @app.get("/v1/system/info")
 def system_info():
     ips = get_lan_ips()
+    apk_path = _find_android_apk()
     return {
         "version": "2.0.0",
         "lanIps": ips,
         "lanUrls": [f"http://{ip}:8787" for ip in ips],
+        "apkAvailable": apk_path is not None,
+        "apkSizeBytes": os.path.getsize(apk_path) if apk_path else 0,
+        "apkUrls": [f"http://{ip}:8787/download/android.apk" for ip in ips] if apk_path else [],
         "rapidocrReady": is_rapidocr_available(),
         "ttsReady": True,
     }
+
+
+@app.api_route("/download/android.apk", methods=["GET", "HEAD"])
+def download_android_apk():
+    apk_path = _find_android_apk()
+    if not apk_path:
+        raise HTTPException(status_code=404, detail="Android APK not built yet")
+    return FileResponse(
+        apk_path,
+        media_type="application/vnd.android.package-archive",
+        filename="JiXi-TideLoop-v1.0.0.apk",
+        headers={"Content-Disposition": 'attachment; filename="JiXi-TideLoop-v1.0.0.apk"'},
+    )
 
 
 @app.get("/manifest.webmanifest")

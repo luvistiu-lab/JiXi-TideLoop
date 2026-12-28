@@ -38,16 +38,17 @@ private fun decodeBytesToBitmap(bytes: ByteArray): ImageBitmap? = runCatching {
     SkiaImage.makeFromEncoded(bytes).toComposeImageBitmap()
 }.getOrNull()
 
-fun main() = application {
+fun main(args: Array<String>) = application {
+    val mobilePreview = args.any { it == "--mobile-preview" }
     val windowState = rememberWindowState(
-        width = 1180.dp,
-        height = 740.dp,
+        width = if (mobilePreview) 392.dp else 1180.dp,
+        height = if (mobilePreview) 844.dp else 740.dp,
         position = WindowPosition(Alignment.Center)
     )
     Window(
         onCloseRequest = ::exitApplication,
         state = windowState,
-        title = "记汐 TideLoop — Windows 原生工作台",
+        title = if (mobilePreview) "记汐 TideLoop — Android 移动端预览" else "记汐 TideLoop — Windows 原生工作台",
         icon = loadLogoPainter()
     ) {
         val vaultFile = remember { File(System.getProperty("user.home"), ".tideloop/windows_vault.json") }
@@ -56,13 +57,14 @@ fun main() = application {
 
         var pickedImage by remember { mutableStateOf<CapturedInputPayload.ImageData?>(null) }
 
-        val bridge = remember(logoBitmap, pickedImage) {
+        val bridge = remember(logoBitmap, pickedImage, mobilePreview) {
             object : TidePlatformBridge {
-                override val platformLabel = "Windows 原生客户端 · Skia GPU 渲染"
-                override val shortPlatformTag = "Win"
+                override val platformLabel = if (mobilePreview) "Android 原生客户端 · Jetpack Compose" else "Windows 原生客户端 · Skia GPU 渲染"
+                override val shortPlatformTag = if (mobilePreview) "Android" else "Win"
                 override val logoBitmap = logoBitmap
-                override val canCaptureScreen = true
+                override val canCaptureScreen = !mobilePreview
                 override val supportsClipboardImage = true
+                override val canTakeCameraPhoto = mobilePreview
                 override val incomingShareImage = pickedImage
                 override val incomingShareText: String? = null
 

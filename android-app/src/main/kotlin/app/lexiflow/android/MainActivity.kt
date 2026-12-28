@@ -1,8 +1,14 @@
 package app.lexiflow.android
 
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color as AColor
+import android.graphics.Paint
+import android.graphics.Typeface
 import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
@@ -12,8 +18,15 @@ import android.util.Base64
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -21,6 +34,7 @@ import app.lexiflow.sync.TideVaultRepository
 import app.lexiflow.ui.CapturedInputPayload
 import app.lexiflow.ui.TideLoopApp
 import app.lexiflow.ui.TidePlatformBridge
+import app.lexiflow.ui.tidePaletteFor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -37,6 +51,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         tts = TextToSpeech(this, this)
         handleIncomingIntent(intent)
 
@@ -56,6 +71,12 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                 }
             }
 
+            val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bmp ->
+                if (bmp != null) {
+                    pendingImage = encodeBitmapToPayload(bmp, "Android 相机拍词")
+                }
+            }
+
             LaunchedEffect(incomingImageUriState.value) {
                 incomingImageUriState.value?.let { uri ->
                     decodeUriToPayload(context, uri, "Android 分享截图")?.let { pendingImage = it }
@@ -69,7 +90,8 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                     override val shortPlatformTag = "Android"
                     override val logoBitmap: ImageBitmap? = logoBmp
                     override val canCaptureScreen = false
-                    override val supportsClipboardImage = false
+                    override val supportsClipboardImage = true
+                    override val canTakeCameraPhoto = true
                     override val incomingShareImage = pendingImage
                     override val incomingShareText = incomingTextState.value
 
@@ -78,11 +100,28 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                         incomingTextState.value = null
                     }
 
-                    override suspend fun readClipboard(): CapturedInputPayload = CapturedInputPayload.Empty
+                    override suspend fun readClipboard(): CapturedInputPayload = runCatching {
+                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                            ?: return@runCatching CapturedInputPayload.Empty
+                        val clip = cm.primaryClip ?: return@runCatching CapturedInputPayload.Empty
+                        if (clip.itemCount <= 0) return@runCatching CapturedInputPayload.Empty
+                        val item = clip.getItemAt(0)
+                        val uri = item.uri
+                        if (uri != null) {
+                            decodeUriToPayload(context, uri, "Android 剪贴板图片")?.let { return@runCatching it }
+                        }
+                        val text = item.coerceToText(context)?.toString()?.trim().orEmpty()
+                        if (text.isNotEmpty()) CapturedInputPayload.Text(text) else CapturedInputPayload.Empty
+                    }.getOrDefault(CapturedInputPayload.Empty)
+
                     override suspend fun captureScreen(): CapturedInputPayload = CapturedInputPayload.Empty
 
                     override fun pickImage() {
                         imagePicker.launch("image/*")
+                    }
+
+                    override fun takeCameraPhoto() {
+                        runCatching { cameraLauncher.launch(null) }
                     }
 
                     override fun cropImageDataUrl(bytes: ByteArray, normLeft: Float, normTop: Float, normRight: Float, normBottom: Float): String? =
@@ -98,7 +137,8 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                             "data:image/jpeg;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
                         }.getOrNull()
 
-                    override fun generateSampleOcrImage(): CapturedInputPayload.ImageData? = null
+                    override fun generateSampleOcrImage(): CapturedInputPayload.ImageData =
+                        generateAndroidSampleOcrPayload()
 
                     override fun speakText(text: String, accent: String, rate: Float, serverUrl: String) {
                         speakNeuralOrLocal(text, accent, rate, serverUrl)
@@ -116,11 +156,20 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                 }
             }
 
-            TideLoopApp(
-                repo = repo,
-                bridge = bridge,
-                decodeBitmap = { bytes -> runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap() }.getOrNull() }
-            )
+            val barPal = tidePaletteFor(repo.snapshot.discipline.theme)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(barPal.bgRail)
+                    .systemBarsPadding()
+                    .imePadding()
+            ) {
+                TideLoopApp(
+                    repo = repo,
+                    bridge = bridge,
+                    decodeBitmap = { bytes -> runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap() }.getOrNull() }
+                )
+            }
         }
     }
 
@@ -183,27 +232,57 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     }
 }
 
+private fun encodeBitmapToPayload(raw: Bitmap, label: String): CapturedInputPayload.ImageData {
+    val maxSide = 1400
+    val scale = minOf(1.0f, maxSide.toFloat() / maxOf(raw.width, raw.height).coerceAtLeast(1))
+    val scaled = if (scale < 1.0f) {
+        Bitmap.createScaledBitmap(raw, (raw.width * scale).toInt().coerceAtLeast(1), (raw.height * scale).toInt().coerceAtLeast(1), true)
+    } else raw
+    val out = ByteArrayOutputStream()
+    scaled.compress(Bitmap.CompressFormat.JPEG, 88, out)
+    val bytes = out.toByteArray()
+    return CapturedInputPayload.ImageData(
+        dataUrl = "data:image/jpeg;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP),
+        bytes = bytes,
+        width = scaled.width,
+        height = scaled.height,
+        label = label
+    )
+}
+
 private fun decodeUriToPayload(
-    context: android.content.Context,
+    context: Context,
     uri: Uri,
     label: String
 ): CapturedInputPayload.ImageData? = runCatching {
     context.contentResolver.openInputStream(uri)?.use { stream ->
         val raw = BitmapFactory.decodeStream(stream) ?: return null
-        val maxSide = 1400
-        val scale = minOf(1.0f, maxSide.toFloat() / maxOf(raw.width, raw.height).coerceAtLeast(1))
-        val scaled = if (scale < 1.0f) {
-            Bitmap.createScaledBitmap(raw, (raw.width * scale).toInt().coerceAtLeast(1), (raw.height * scale).toInt().coerceAtLeast(1), true)
-        } else raw
-        val out = ByteArrayOutputStream()
-        scaled.compress(Bitmap.CompressFormat.JPEG, 88, out)
-        val bytes = out.toByteArray()
-        CapturedInputPayload.ImageData(
-            dataUrl = "data:image/jpeg;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP),
-            bytes = bytes,
-            width = scaled.width,
-            height = scaled.height,
-            label = label
-        )
+        encodeBitmapToPayload(raw, label)
     }
 }.getOrNull()
+
+private fun generateAndroidSampleOcrPayload(): CapturedInputPayload.ImageData {
+    val bmp = Bitmap.createBitmap(960, 300, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bmp)
+    canvas.drawColor(AColor.rgb(0x1E, 0x2C, 0x38))
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = AColor.rgb(0xD9, 0x9B, 0x43)
+        textSize = 20f
+        typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+    }
+    canvas.drawText("NORDIC DESIGN ENGINEERING KEYNOTE  [08:14]", 40f, 58f, paint)
+    paint.apply {
+        color = AColor.rgb(0xF4, 0xEF, 0xE8)
+        textSize = 31f
+        typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+    }
+    canvas.drawText("Deliberate iteration eliminates subtle bottlenecks", 40f, 128f, paint)
+    canvas.drawText("and mitigates cognitive latency in daily workflows.", 40f, 178f, paint)
+    paint.apply {
+        color = AColor.rgb(0xA7, 0xB8, 0xC6)
+        textSize = 22f
+        typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+    }
+    canvas.drawText("Pragmatic teams build resilient architecture with serene clarity.", 40f, 240f, paint)
+    return encodeBitmapToPayload(bmp, "演讲字幕样本")
+}

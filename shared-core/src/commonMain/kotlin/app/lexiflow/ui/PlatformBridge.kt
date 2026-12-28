@@ -20,12 +20,14 @@ interface TidePlatformBridge {
     val logoBitmap: ImageBitmap?
     val canCaptureScreen: Boolean
     val supportsClipboardImage: Boolean
+    val canTakeCameraPhoto: Boolean get() = false
     val incomingShareImage: CapturedInputPayload.ImageData?
     val incomingShareText: String?
     fun consumeIncomingShare()
     suspend fun readClipboard(): CapturedInputPayload
     suspend fun captureScreen(): CapturedInputPayload
     fun pickImage()
+    fun takeCameraPhoto() {}
     fun cropImageDataUrl(
         bytes: ByteArray,
         normLeft: Float,
