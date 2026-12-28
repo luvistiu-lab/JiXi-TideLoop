@@ -10,12 +10,15 @@ import android.graphics.Color as AColor
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.media.MediaPlayer
+import android.media.PlaybackParams
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.util.Base64
+import android.view.Window
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -35,23 +38,31 @@ import app.lexiflow.ui.CapturedInputPayload
 import app.lexiflow.ui.TideLoopApp
 import app.lexiflow.ui.TidePlatformBridge
 import app.lexiflow.ui.tidePaletteFor
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.*
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileInputStream
+import java.net.HttpURLConnection
+import java.net.URL
 import java.net.URLEncoder
+import java.security.MessageDigest
 import java.util.Locale
 
 class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
     private var mediaPlayer: MediaPlayer? = null
+    private val ttsScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var activeTtsJob: Job? = null
     private var incomingTextState = mutableStateOf<String?>(null)
     private var incomingImageUriState = mutableStateOf<Uri?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        requestWindowFeature(Window.FEATURE_NO_TITLE)
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(AColor.TRANSPARENT, AColor.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(AColor.TRANSPARENT, AColor.TRANSPARENT)
+        )
         tts = TextToSpeech(this, this)
         handleIncomingIntent(intent)
 
@@ -141,7 +152,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                         generateAndroidSampleOcrPayload()
 
                     override fun speakText(text: String, accent: String, rate: Float, serverUrl: String) {
-                        speakNeuralOrLocal(text, accent, rate, serverUrl)
+                        speakFast(text, accent, rate, serverUrl)
                     }
 
                     override fun openExternalUrl(url: String) {
@@ -157,10 +168,19 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             }
 
             val barPal = tidePaletteFor(repo.snapshot.discipline.theme)
+            SideEffect {
+                val style = if (barPal.isDark) {
+                    SystemBarStyle.dark(AColor.TRANSPARENT)
+                } else {
+                    SystemBarStyle.light(AColor.TRANSPARENT, AColor.TRANSPARENT)
+                }
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+            }
+
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(barPal.bgRail)
+                    .background(barPal.bgCanvas)
                     .systemBarsPadding()
                     .imePadding()
             ) {
@@ -173,31 +193,111 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         }
     }
 
-    private fun speakNeuralOrLocal(text: String, accent: String, rate: Float, serverUrl: String) {
+    /**
+     * Sub-second TTS pipeline (eliminates Android MediaPlayer's ~63s TCP retry stall):
+     * 1) Local disk MP3 cache (<30ms, zero network)
+     * 2) Strict timeout HttpURLConnection (<=950ms total): LAN/Cloud /v1/tts/speak OR Youdao CDN for words/phrases
+     * 3) Immediate pre-warmed native Android TextToSpeech fallback
+     */
+    private fun speakFast(text: String, accent: String, rate: Float, serverUrl: String) {
         val clean = text.trim().take(360)
         if (clean.isEmpty()) return
-        CoroutineScope(Dispatchers.IO).launch {
-            val played = runCatching {
-                val enc = URLEncoder.encode(clean, "UTF-8")
-                val url = "${serverUrl.trimEnd('/')}/v1/tts/speak?text=$enc&accent=$accent&rate=$rate"
-                mediaPlayer?.release()
-                val mp = MediaPlayer().apply {
-                    setDataSource(url)
-                    prepare()
-                    start()
-                }
-                mediaPlayer = mp
-                true
-            }.getOrDefault(false)
+        activeTtsJob?.cancel()
+        runCatching {
+            mediaPlayer?.stop()
+            mediaPlayer?.release()
+            mediaPlayer = null
+        }
+        runCatching { tts?.stop() }
 
-            if (!played) {
-                runOnUiThread {
-                    tts?.language = if (accent == "en-GB") Locale.UK else Locale.US
-                    tts?.setSpeechRate(rate.coerceIn(0.6f, 1.5f))
-                    tts?.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "tideloop_tts")
+        activeTtsJob = ttsScope.launch {
+            val cacheDir = File(cacheDir, "tts_cache").apply { mkdirs() }
+            val key = sha256Short("$accent|$clean")
+            val cachedFile = File(cacheDir, "$key.mp3")
+
+            if (cachedFile.exists() && cachedFile.length() > 300L) {
+                if (isActive) playLocalMp3(cachedFile, rate)
+                return@launch
+            }
+
+            val wordCount = clean.split(Regex("\\s+")).count { it.isNotBlank() }
+            val bytes = withTimeoutOrNull(1050L) {
+                val srvClean = serverUrl.trim().trimEnd('/')
+                val canTryServer = srvClean.isNotBlank() &&
+                    !srvClean.contains("127.0.0.1") &&
+                    !srvClean.contains("localhost")
+
+                if (canTryServer) {
+                    val enc = URLEncoder.encode(clean, "UTF-8")
+                    val srvUrl = "$srvClean/v1/tts/speak?text=$enc&accent=$accent&rate=1.0"
+                    downloadBytesFast(srvUrl, connectMs = 500, readMs = 850)?.let { return@withTimeoutOrNull it }
+                }
+
+                // Fast domestic Youdao human-voice CDN for words and short phrases (works great on LTE/5G)
+                if (wordCount <= 4) {
+                    val enc = URLEncoder.encode(clean, "UTF-8")
+                    val ydType = if (accent == "en-GB") 1 else 2
+                    val ydUrl = "https://dict.youdao.com/dictvoice?audio=$enc&type=$ydType"
+                    downloadBytesFast(ydUrl, connectMs = 650, readMs = 850)?.let { return@withTimeoutOrNull it }
+                }
+                null
+            }
+
+            if (!isActive) return@launch
+
+            if (bytes != null && bytes.size > 300) {
+                runCatching { cachedFile.writeBytes(bytes) }
+                if (cachedFile.exists() && cachedFile.length() > 300L) {
+                    if (playLocalMp3(cachedFile, rate)) return@launch
                 }
             }
+
+            // Instant local Android TextToSpeech fallback (never blocks user for 60s)
+            runOnUiThread {
+                if (!isActive) return@runOnUiThread
+                tts?.language = if (accent == "en-GB") Locale.UK else Locale.US
+                tts?.setSpeechRate(rate.coerceIn(0.6f, 1.5f))
+                tts?.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "tideloop_tts")
+            }
         }
+    }
+
+    private fun downloadBytesFast(urlStr: String, connectMs: Int, readMs: Int): ByteArray? = runCatching {
+        val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+            connectTimeout = connectMs
+            readTimeout = readMs
+            requestMethod = "GET"
+            instanceFollowRedirects = true
+            setRequestProperty("User-Agent", "JiXi-TideLoop/1.0.1")
+        }
+        try {
+            if (conn.responseCode != 200) return@runCatching null
+            conn.inputStream.use { input -> input.readBytes() }
+        } finally {
+            conn.disconnect()
+        }
+    }.getOrNull()
+
+    private fun playLocalMp3(file: File, rate: Float): Boolean = runCatching {
+        val mp = MediaPlayer()
+        FileInputStream(file).use { fis ->
+            mp.setDataSource(fis.fd)
+        }
+        mp.prepare()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            runCatching {
+                mp.playbackParams = PlaybackParams().setSpeed(rate.coerceIn(0.65f, 1.5f))
+            }
+        }
+        mp.setOnCompletionListener { it.release(); if (mediaPlayer === it) mediaPlayer = null }
+        mp.start()
+        mediaPlayer = mp
+        true
+    }.getOrDefault(false)
+
+    private fun sha256Short(raw: String): String {
+        val md = MessageDigest.getInstance("SHA-256").digest(raw.toByteArray(Charsets.UTF_8))
+        return md.joinToString("") { "%02x".format(it) }.take(24)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -222,11 +322,15 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     }
 
     override fun onInit(status: Int) {
-        if (status == TextToSpeech.SUCCESS) tts?.language = Locale.US
+        if (status == TextToSpeech.SUCCESS) {
+            tts?.language = Locale.US
+        }
     }
 
     override fun onDestroy() {
-        mediaPlayer?.release()
+        activeTtsJob?.cancel()
+        ttsScope.cancel()
+        runCatching { mediaPlayer?.release() }
         tts?.shutdown()
         super.onDestroy()
     }

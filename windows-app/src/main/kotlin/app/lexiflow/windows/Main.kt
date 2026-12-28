@@ -41,8 +41,8 @@ private fun decodeBytesToBitmap(bytes: ByteArray): ImageBitmap? = runCatching {
 fun main(args: Array<String>) = application {
     val mobilePreview = args.any { it == "--mobile-preview" }
     val windowState = rememberWindowState(
-        width = if (mobilePreview) 392.dp else 1180.dp,
-        height = if (mobilePreview) 844.dp else 740.dp,
+        width = if (mobilePreview) 360.dp else 1180.dp,
+        height = if (mobilePreview) 800.dp else 740.dp,
         position = WindowPosition(Alignment.Center)
     )
     Window(

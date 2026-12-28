@@ -29,15 +29,23 @@ export async function speakText(
   if (!clean) return;
   stopSpeaking();
 
-  // Try Neural edge-tts from backend when available
+  // Try Neural edge-tts from backend with strict 1.5s timeout so slow/unreachable servers never stall
   if (serverUrl || (typeof location !== 'undefined' && location.protocol.startsWith('http'))) {
     const base = (serverUrl || location.origin).replace(/\/+$/, '');
     try {
       const url = `${base}/v1/tts/speak?text=${encodeURIComponent(clean.slice(0, 420))}&accent=${encodeURIComponent(accent)}&rate=${rate}`;
-      const audio = new Audio(url);
-      currentAudioEl = audio;
-      await audio.play();
-      return;
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 1500);
+      const resp = await fetch(url, { signal: ctrl.signal });
+      clearTimeout(timer);
+      if (resp.ok) {
+        const blobUrl = URL.createObjectURL(await resp.blob());
+        const audio = new Audio(blobUrl);
+        audio.onended = () => URL.revokeObjectURL(blobUrl);
+        currentAudioEl = audio;
+        await audio.play();
+        return;
+      }
     } catch {
       // Fallback seamlessly to Web Speech API
     }

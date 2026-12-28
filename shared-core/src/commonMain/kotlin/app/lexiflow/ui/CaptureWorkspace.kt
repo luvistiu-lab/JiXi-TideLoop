@@ -28,6 +28,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -195,20 +196,66 @@ fun CaptureWorkspace(
     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // Sub-tab switcher & i+1 Filter
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    modifier = if (compact) Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()) else Modifier,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    CapSubTab.entries.forEach { t ->
-                        SectionPillChip(t.label, selected = capTab == t, onClick = { capTab = t })
+            if (compact) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(
+                        CapSubTab.OCR to "截图 OCR",
+                        CapSubTab.MEDIA to "视频/字幕",
+                        CapSubTab.DICT to "词典/批导"
+                    ).forEach { (t, shortLabel) ->
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (capTab == t) p.accentDeep else p.bgSubtle.copy(alpha = 0.65f))
+                                .clickable { capTab = t }
+                                .padding(vertical = 8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                shortLabel,
+                                color = if (capTab == t) Color.White else p.textPrimary,
+                                fontSize = 12.sp,
+                                fontWeight = if (capTab == t) FontWeight.SemiBold else FontWeight.Medium,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
                     }
                 }
-                if (!compact) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("i1" to "i+1 黄金区", "exam" to "考纲核心", "all" to "全部生词").forEach { (k, lbl) ->
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (filterMode == k) p.accentDeep else p.bgSubtle.copy(alpha = 0.65f))
+                                .clickable { filterMode = k }
+                                .padding(vertical = 7.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                lbl,
+                                color = if (filterMode == k) Color.White else p.textPrimary,
+                                fontSize = 11.sp,
+                                fontWeight = if (filterMode == k) FontWeight.SemiBold else FontWeight.Medium,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        CapSubTab.entries.forEach { t ->
+                            SectionPillChip(t.label, selected = capTab == t, onClick = { capTab = t })
+                        }
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("i1" to "i+1 黄金区", "exam" to "考纲核心", "all" to "全部生词").forEach { (k, lbl) ->
                             SectionPillChip(lbl, selected = filterMode == k, onClick = { filterMode = k })
@@ -216,85 +263,113 @@ fun CaptureWorkspace(
                     }
                 }
             }
-            if (compact) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    listOf("i1" to "i+1 黄金区", "exam" to "考纲核心", "all" to "全部生词").forEach { (k, lbl) ->
-                        SectionPillChip(lbl, selected = filterMode == k, onClick = { filterMode = k })
-                    }
-                }
-            }
         }
 
         val leftContent: @Composable () -> Unit = {
             TravertineCard(modifier = Modifier.fillMaxWidth(), radius = 20.dp) {
-                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     when (capTab) {
                         CapSubTab.OCR -> {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                if (bridge.canTakeCameraPhoto) {
-                                    Button(
-                                        onClick = { bridge.takeCameraPhoto() },
-                                        shape = RoundedCornerShape(10.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = p.accentDeep, contentColor = Color.White)
-                                    ) { Text("相机拍词", fontSize = 12.sp, maxLines = 1) }
+                            val triggerClipboardRead = {
+                                scope.launch {
+                                    when (val res = bridge.readClipboard()) {
+                                        is CapturedInputPayload.ImageData -> {
+                                            loadImagePayload(res)
+                                            onMutated("已读取剪贴板截图 (${res.width}x${res.height})", false)
+                                        }
+                                        is CapturedInputPayload.Text -> {
+                                            capTab = CapSubTab.MEDIA
+                                            if (res.text.startsWith("http")) mediaUrl = res.text else mediaRaw = res.text
+                                            onMutated("已从剪贴板读取文本/链接", false)
+                                        }
+                                        CapturedInputPayload.Empty -> onMutated("剪贴板为空，可先截图或复制链接/文本", false)
+                                    }
                                 }
-                                if (bridge.supportsClipboardImage) {
-                                    Button(
-                                        onClick = {
-                                            scope.launch {
-                                                when (val res = bridge.readClipboard()) {
-                                                    is CapturedInputPayload.ImageData -> {
-                                                        loadImagePayload(res)
-                                                        onMutated("已读取剪贴板截图 (${res.width}x${res.height})", false)
-                                                    }
-                                                    is CapturedInputPayload.Text -> {
-                                                        capTab = CapSubTab.MEDIA
-                                                        if (res.text.startsWith("http")) mediaUrl = res.text else mediaRaw = res.text
-                                                        onMutated("已从剪贴板读取文本/链接", false)
-                                                    }
-                                                    CapturedInputPayload.Empty -> onMutated("剪贴板为空，可先截图或复制链接/文本", false)
-                                                }
-                                            }
-                                        },
-                                        shape = RoundedCornerShape(10.dp),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = if (bridge.canTakeCameraPhoto) p.accent else p.accentDeep,
-                                            contentColor = Color.White
-                                        )
-                                    ) { Text("剪贴板读取", fontSize = 12.sp, maxLines = 1) }
-                                }
-                                if (bridge.canCaptureScreen) {
+                            }
+                            if (compact) {
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    if (bridge.canTakeCameraPhoto) {
+                                        Button(
+                                            onClick = { bridge.takeCameraPhoto() },
+                                            modifier = Modifier.weight(1f).height(38.dp),
+                                            contentPadding = PaddingValues(horizontal = 4.dp),
+                                            shape = RoundedCornerShape(10.dp),
+                                            colors = ButtonDefaults.buttonColors(containerColor = p.accentDeep, contentColor = Color.White)
+                                        ) { Text("拍照", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+                                    }
+                                    if (bridge.supportsClipboardImage) {
+                                        Button(
+                                            onClick = { triggerClipboardRead() },
+                                            modifier = Modifier.weight(1f).height(38.dp),
+                                            contentPadding = PaddingValues(horizontal = 4.dp),
+                                            shape = RoundedCornerShape(10.dp),
+                                            colors = ButtonDefaults.buttonColors(containerColor = p.accent, contentColor = Color.White)
+                                        ) { Text("剪贴板", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+                                    }
+                                    OutlinedButton(
+                                        onClick = { bridge.pickImage() },
+                                        modifier = Modifier.weight(1f).height(38.dp),
+                                        contentPadding = PaddingValues(horizontal = 4.dp),
+                                        shape = RoundedCornerShape(10.dp)
+                                    ) { Text("相册", fontSize = 12.sp, maxLines = 1, softWrap = false) }
                                     OutlinedButton(
                                         onClick = {
-                                            scope.launch {
-                                                val shot = bridge.captureScreen() as? CapturedInputPayload.ImageData
-                                                if (shot != null) {
-                                                    loadImagePayload(shot)
-                                                    onMutated("已截取当前屏幕，可拖拽框选文字区域提高精度", false)
+                                            bridge.generateSampleOcrImage()?.let {
+                                                loadImagePayload(it)
+                                                onMutated("已载入演讲字幕样本图，点击识别体验真实 OCR", false)
+                                            }
+                                        },
+                                        modifier = Modifier.weight(1f).height(38.dp),
+                                        contentPadding = PaddingValues(horizontal = 4.dp),
+                                        shape = RoundedCornerShape(10.dp)
+                                    ) { Text("样本图", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+                                }
+                            } else {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    if (bridge.canTakeCameraPhoto) {
+                                        Button(
+                                            onClick = { bridge.takeCameraPhoto() },
+                                            shape = RoundedCornerShape(10.dp),
+                                            colors = ButtonDefaults.buttonColors(containerColor = p.accentDeep, contentColor = Color.White)
+                                        ) { Text("相机拍词", fontSize = 12.sp, maxLines = 1) }
+                                    }
+                                    if (bridge.supportsClipboardImage) {
+                                        Button(
+                                            onClick = { triggerClipboardRead() },
+                                            shape = RoundedCornerShape(10.dp),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = if (bridge.canTakeCameraPhoto) p.accent else p.accentDeep,
+                                                contentColor = Color.White
+                                            )
+                                        ) { Text("剪贴板读取", fontSize = 12.sp, maxLines = 1) }
+                                    }
+                                    if (bridge.canCaptureScreen) {
+                                        OutlinedButton(
+                                            onClick = {
+                                                scope.launch {
+                                                    val shot = bridge.captureScreen() as? CapturedInputPayload.ImageData
+                                                    if (shot != null) {
+                                                        loadImagePayload(shot)
+                                                        onMutated("已截取当前屏幕，可拖拽框选文字区域提高精度", false)
+                                                    }
                                                 }
+                                            },
+                                            shape = RoundedCornerShape(10.dp)
+                                        ) { Text("全屏截屏", fontSize = 12.sp, maxLines = 1) }
+                                    }
+                                    OutlinedButton(onClick = { bridge.pickImage() }, shape = RoundedCornerShape(10.dp)) {
+                                        Text(if (bridge.canCaptureScreen) "选择图片" else "相册选图", fontSize = 12.sp, maxLines = 1)
+                                    }
+                                    OutlinedButton(
+                                        onClick = {
+                                            bridge.generateSampleOcrImage()?.let {
+                                                loadImagePayload(it)
+                                                onMutated("已载入演讲字幕样本图，点击识别体验真实 OCR", false)
                                             }
                                         },
                                         shape = RoundedCornerShape(10.dp)
-                                    ) { Text("全屏截屏", fontSize = 12.sp, maxLines = 1) }
+                                    ) { Text("样本图", fontSize = 12.sp, maxLines = 1) }
                                 }
-                                OutlinedButton(onClick = { bridge.pickImage() }, shape = RoundedCornerShape(10.dp)) {
-                                    Text(if (bridge.canCaptureScreen) "选择图片" else "相册选图", fontSize = 12.sp, maxLines = 1)
-                                }
-                                OutlinedButton(
-                                    onClick = {
-                                        bridge.generateSampleOcrImage()?.let {
-                                            loadImagePayload(it)
-                                            onMutated("已载入演讲字幕样本图，点击识别体验真实 OCR", false)
-                                        }
-                                    },
-                                    shape = RoundedCornerShape(10.dp)
-                                ) { Text("样本图", fontSize = 12.sp, maxLines = 1) }
                             }
 
                             if (previewBmp != null) {
@@ -348,11 +423,12 @@ fun CaptureWorkspace(
                                     border = BorderStroke(1.dp, p.border),
                                     modifier = Modifier.fillMaxWidth().height(170.dp)
                                 ) {
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center, modifier = Modifier.padding(20.dp)) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center, modifier = Modifier.padding(16.dp)) {
                                         Icon(TideIcons.Camera, null, tint = p.accent, modifier = Modifier.size(30.dp))
                                         Spacer(Modifier.height(8.dp))
-                                        Text("截取屏幕、读取剪贴板或从相册选图", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = p.textPrimary)
-                                        Text("支持本地 RapidOCR 与 BYOK 多模态视觉模型双引擎", fontSize = 11.sp, color = p.textSecondary)
+                                        Text("拍照、剪贴板或从相册选图", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = p.textPrimary, textAlign = TextAlign.Center)
+                                        Spacer(Modifier.height(2.dp))
+                                        Text("支持本地 RapidOCR 与 BYOK 视觉模型双引擎", fontSize = 11.sp, color = p.textSecondary, textAlign = TextAlign.Center)
                                     }
                                 }
                             }
@@ -473,8 +549,8 @@ fun CaptureWorkspace(
                         }
                     }
                     if (candidates.isEmpty()) {
-                        Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            Text("识别或提取后，高价值 i+1 词汇将按推荐度排序呈现于此", fontSize = 12.sp, color = p.textSecondary)
+                        Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+                            Text("识别或提取后，高价值 i+1 词汇将按推荐度排序呈现于此", fontSize = 12.sp, color = p.textSecondary, textAlign = TextAlign.Center)
                         }
                     } else {
                         LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -531,7 +607,7 @@ fun CaptureWorkspace(
         if (compact) {
             Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 leftContent()
-                Box(modifier = Modifier.height(340.dp)) { rightContent() }
+                Box(modifier = Modifier.height(if (candidates.isEmpty()) 136.dp else 340.dp)) { rightContent() }
             }
         } else {
             Row(modifier = Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
