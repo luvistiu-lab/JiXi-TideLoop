@@ -236,7 +236,7 @@ fun TideSplashOverlay(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("潮位 $tidePercent%", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = if (tidePercent < 35) p.warn else p.accentDeep)
+                Text("潮位 $tidePercent%", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = if (tidePercent < 35) p.warn else p.accentStrong)
                 Text("·", fontSize = 11.sp, color = p.border)
                 Text("待复习 $dueCount 词", fontSize = 11.sp, color = p.textPrimary)
                 Text("·", fontSize = 11.sp, color = p.border)

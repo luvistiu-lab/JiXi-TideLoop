@@ -1,4 +1,4 @@
-# 记汐 TideLoop v1.0.2 — 源码仓库说明
+# 记汐 TideLoop v1.0.3 — 源码仓库说明
 
 纯原生跨端英语记忆工作台（北欧建筑极简 × 拱门与潮汐阶梯设计体系）。
 
@@ -36,6 +36,6 @@ $env:GRADLE_USER_HOME="D:\Apps\gradle"
 ```
 
 ### 4. 快速启动
-- **Windows 桌面端**：双击上层目录的 `启动 记汐 TideLoop Windows 原生客户端.bat`，或安装 `../installers/记汐-TideLoop-Windows-v1.0.2.msi`。
+- **Windows 桌面端**：双击上层目录的 `启动 记汐 TideLoop Windows 原生客户端.bat`，或安装 `../installers/记汐-TideLoop-Windows-v1.0.3.msi`。
 - **服务端 + Web 端**：双击上层目录的 `启动 记汐 TideLoop 同步服务与 Web 端.bat`（监听 `http://0.0.0.0:8787`）。
-- **最新发布页**：https://github.com/luvistiu-lab/JiXi-TideLoop/releases/tag/v1.0.2
+- **最新发布页**：https://github.com/luvistiu-lab/JiXi-TideLoop/releases/tag/v1.0.3

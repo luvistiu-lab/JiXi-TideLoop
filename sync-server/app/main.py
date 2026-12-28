@@ -27,7 +27,7 @@ from .tts_engine import synthesize_speech
 from .wordbooks_data import ASSESSMENT_BANK, BUILTIN_MEDIA, WORDBOOKS
 from .worthiness import extract_worthy_vocabulary
 
-app = FastAPI(title="JiXi TideLoop Sync Server", version="1.0.2")
+app = FastAPI(title="JiXi TideLoop Sync Server", version="1.0.3")
 
 app.add_middleware(
     CORSMiddleware,
@@ -292,8 +292,8 @@ def download_android_apk():
     return FileResponse(
         apk_path,
         media_type="application/vnd.android.package-archive",
-        filename="JiXi-TideLoop-v1.0.2.apk",
-        headers={"Content-Disposition": 'attachment; filename="JiXi-TideLoop-v1.0.2.apk"'},
+        filename="JiXi-TideLoop-v1.0.3.apk",
+        headers={"Content-Disposition": 'attachment; filename="JiXi-TideLoop-v1.0.3.apk"'},
     )
 
 

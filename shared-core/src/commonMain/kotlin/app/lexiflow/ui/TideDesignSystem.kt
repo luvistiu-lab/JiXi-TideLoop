@@ -14,7 +14,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,6 +31,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -48,6 +53,7 @@ data class TidePalette(
     val textSecondary: Color,
     val accent: Color,
     val accentDeep: Color,
+    val accentStrong: Color,
     val accentSoft: Color,
     val warn: Color,
     val warnSoft: Color,
@@ -70,11 +76,12 @@ fun tidePaletteFor(theme: String): TidePalette = when (theme) {
         border = Color(0xFF344655),
         textPrimary = Color(0xFFF4EFE8),
         textSecondary = Color(0xFFA7B8C6),
-        accent = Color(0xFF88A4B8),
-        accentDeep = Color(0xFF3A586E),
-        accentSoft = Color(0xFF293B49),
-        warn = Color(0xFFD99B43),
-        warnSoft = Color(0xFF3A2F1E),
+        accent = Color(0xFF8FB0C6),
+        accentDeep = Color(0xFF4A6D86),
+        accentStrong = Color(0xFFC9DFEE),
+        accentSoft = Color(0xFF2B4050),
+        warn = Color(0xFFE6A84C),
+        warnSoft = Color(0xFF433520),
         success = Color(0xFF66B2A0),
         successSoft = Color(0xFF1E3732),
         archWallOuter = Color(0xFF334452),
@@ -94,6 +101,7 @@ fun tidePaletteFor(theme: String): TidePalette = when (theme) {
         textSecondary = Color(0xFF5B6F63),
         accent = Color(0xFF5C7C6D),
         accentDeep = Color(0xFF365043),
+        accentStrong = Color(0xFF314A3E),
         accentSoft = Color(0xFFDDE7E1),
         warn = Color(0xFFC48A3A),
         warnSoft = Color(0xFFF5EAD7),
@@ -116,6 +124,7 @@ fun tidePaletteFor(theme: String): TidePalette = when (theme) {
         textSecondary = Color(0xFF6B7D8C),
         accent = Color(0xFFC48A3A),
         accentDeep = Color(0xFF8C5D1E),
+        accentStrong = Color(0xFF805419),
         accentSoft = Color(0xFFF4E6D0),
         warn = Color(0xFFB85D3B),
         warnSoft = Color(0xFFF6E3DC),
@@ -138,6 +147,7 @@ fun tidePaletteFor(theme: String): TidePalette = when (theme) {
         textSecondary = Color(0xFF6B7D8C),
         accent = Color(0xFF7C96A8),
         accentDeep = Color(0xFF465B6B),
+        accentStrong = Color(0xFF3E5262),
         accentSoft = Color(0xFFE2E9EE),
         warn = Color(0xFFC48A3A),
         warnSoft = Color(0xFFF5E9D6),
@@ -473,7 +483,8 @@ fun SectionPillChip(
             fontSize = 12.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             maxLines = 1,
-            softWrap = false
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
         )
         if (!badge.isNullOrBlank()) {
             Box(
@@ -495,9 +506,19 @@ fun AccentBadge(text: String, tint: Color? = null, fg: Color? = null) {
         modifier = Modifier
             .clip(RoundedCornerShape(8.dp))
             .background(tint ?: p.accentSoft)
-            .padding(horizontal = 8.dp, vertical = 3.dp)
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Text(text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = fg ?: p.textPrimary, maxLines = 1, softWrap = false)
+        Text(
+            text,
+            fontSize = 11.sp,
+            lineHeight = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = fg ?: p.textPrimary,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
@@ -509,16 +530,33 @@ fun TideOutlinedField(
     modifier: Modifier = Modifier,
     singleLine: Boolean = true,
     maxLines: Int = if (singleLine) 1 else 4,
-    placeholder: String = ""
+    placeholder: String = "",
+    isPassword: Boolean = false
 ) {
     val p = LocalTidePalette.current
+    var passwordVisible by remember { mutableStateOf(false) }
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        label = { Text(label, fontSize = 12.sp) },
-        placeholder = if (placeholder.isNotBlank()) ({ Text(placeholder, fontSize = 12.sp, color = p.textSecondary.copy(alpha = 0.7f)) }) else null,
+        label = { Text(label, fontSize = 12.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+        placeholder = if (placeholder.isNotBlank()) ({ Text(placeholder, fontSize = 12.sp, color = p.textSecondary.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis) }) else null,
         singleLine = singleLine,
         maxLines = maxLines,
+        visualTransformation = if (isPassword && !passwordVisible) PasswordVisualTransformation() else VisualTransformation.None,
+        trailingIcon = if (isPassword) {
+            {
+                Text(
+                    if (passwordVisible) "隐藏" else "显示",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = p.accentStrong,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable { passwordVisible = !passwordVisible }
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                )
+            }
+        } else null,
         shape = RoundedCornerShape(12.dp),
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = p.accent,
@@ -527,7 +565,7 @@ fun TideOutlinedField(
             unfocusedContainerColor = p.bgWell.copy(alpha = 0.4f),
             focusedTextColor = p.textPrimary,
             unfocusedTextColor = p.textPrimary,
-            focusedLabelColor = p.accentDeep,
+            focusedLabelColor = p.accentStrong,
             unfocusedLabelColor = p.textSecondary
         ),
         modifier = modifier

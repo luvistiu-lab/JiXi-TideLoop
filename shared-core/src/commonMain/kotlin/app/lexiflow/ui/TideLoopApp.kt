@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.lexiflow.core.DisciplineEngine
@@ -40,13 +41,18 @@ enum class TideNavDest(val label: String, val shortLabel: String, val icon: Imag
 fun TideLoopApp(
     repo: TideVaultRepository,
     bridge: TidePlatformBridge,
-    decodeBitmap: (ByteArray) -> androidx.compose.ui.graphics.ImageBitmap?
+    decodeBitmap: (ByteArray) -> androidx.compose.ui.graphics.ImageBitmap?,
+    onThemeChanged: (String) -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
     var uiTick by remember { mutableStateOf(0) }
     val snap = remember(uiTick) { repo.snapshot }
     val dueCards = remember(uiTick) { repo.dueCards() }
     val activeCards = remember(uiTick) { repo.activeCards() }
+
+    LaunchedEffect(snap.discipline.theme) {
+        onThemeChanged(snap.discipline.theme)
+    }
 
     val skipSplashBoot = remember { System.getProperty("tideloop.skipSplash") == "true" }
     var showSplash by remember { mutableStateOf(!skipSplashBoot) }
@@ -136,14 +142,16 @@ fun TideLoopApp(
                                 border = BorderStroke(1.dp, p.warn.copy(alpha = 0.5f))
                             ) {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = if (compact) 12.dp else 14.dp, vertical = if (compact) 6.dp else 8.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
                                         "退潮预警：有 $overdueCount 个词条逾期超 6 小时，完成复习即可涨潮回稳",
-                                        fontSize = 12.sp,
-                                        lineHeight = 16.sp,
+                                        fontSize = if (compact) 11.sp else 12.sp,
+                                        lineHeight = if (compact) 15.sp else 16.sp,
+                                        maxLines = if (compact && dest == TideNavDest.STUDY) 1 else 2,
+                                        overflow = TextOverflow.Ellipsis,
                                         color = p.textPrimary,
                                         modifier = Modifier.weight(1f)
                                     )
@@ -290,7 +298,7 @@ fun TideLoopApp(
                                                         Text("${snap.discipline.streak}天", fontSize = 10.sp, color = p.textSecondary)
                                                     }
                                                     Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-                                                        Icon(TideIcons.Coins, null, tint = p.accentDeep, modifier = Modifier.size(12.dp))
+                                                        Icon(TideIcons.Coins, null, tint = p.accentStrong, modifier = Modifier.size(12.dp))
                                                         Text("${snap.discipline.coins}币", fontSize = 10.sp, color = p.textSecondary)
                                                     }
                                                 }
@@ -354,7 +362,7 @@ fun TideLoopApp(
                                                         .background(if (selected) Color.White.copy(alpha = 0.22f) else p.accentSoft)
                                                         .padding(horizontal = 7.dp, vertical = 1.dp)
                                                 ) {
-                                                    Text("$badge", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = if (selected) Color.White else p.accentDeep)
+                                                    Text("$badge", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = if (selected) Color.White else p.accentStrong)
                                                 }
                                             }
                                         }
@@ -409,7 +417,7 @@ fun TideLoopApp(
                                     }
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    AccentBadge("待复习 ${dueCards.size}", tint = p.accentSoft, fg = p.accentDeep)
+                                    AccentBadge("待复习 ${dueCards.size}", tint = p.accentSoft, fg = p.accentStrong)
                                     AccentBadge("词库 ${activeCards.size}", tint = p.bgSubtle, fg = p.textPrimary)
                                 }
                             }
@@ -432,7 +440,7 @@ fun TideLoopApp(
                                         val selected = dest == item
                                         val badge = if (item == TideNavDest.STUDY) dueCards.size else 0
                                         val pillBg by animateColorAsState(if (selected) p.accentSoft else Color.Transparent, tween(210))
-                                        val itemTint by animateColorAsState(if (selected) p.accentDeep else p.textSecondary, tween(210))
+                                        val itemTint by animateColorAsState(if (selected) p.accentStrong else p.textSecondary, tween(210))
                                         val iconScale by animateFloatAsState(
                                             if (selected) 1.12f else 1f,
                                             spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
@@ -478,14 +486,14 @@ fun TideLoopApp(
                         }
                     ) { innerPad ->
                         Column(
-                            modifier = Modifier.fillMaxSize().padding(innerPad).padding(horizontal = 13.dp, vertical = 8.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                            modifier = Modifier.fillMaxSize().padding(innerPad).padding(horizontal = 13.dp, vertical = 6.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             // Elevated Mobile Architectural Status Card (with embedded goal bar & replay-splash trigger)
                             TravertineCard(radius = 18.dp, elevation = 2.dp) {
                                 Column {
                                     Row(
-                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
@@ -496,11 +504,11 @@ fun TideLoopApp(
                                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            ArchTideGaugeCanvas(tidePercent = tidePct, modifier = Modifier.size(44.dp))
+                                            ArchTideGaugeCanvas(tidePercent = tidePct, modifier = Modifier.size(40.dp))
                                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                                                     Text("记汐 TideLoop", fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, color = p.textPrimary, maxLines = 1, softWrap = false)
-                                                    AccentBadge(snap.profile.cefrLevel, tint = p.accentSoft, fg = p.accentDeep)
+                                                    AccentBadge(snap.profile.cefrLevel, tint = p.accentSoft, fg = p.accentStrong)
                                                 }
                                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                                     Text("待复习 ${dueCards.size}", fontSize = 10.sp, color = p.textSecondary, maxLines = 1)
@@ -511,7 +519,7 @@ fun TideLoopApp(
                                         }
                                         Spacer(Modifier.width(6.dp))
                                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                            AccentBadge("$tidePct%", tint = if (tidePct < 35) p.warnSoft else p.accentSoft, fg = if (tidePct < 35) p.warn else p.accentDeep)
+                                            AccentBadge("$tidePct%", tint = if (tidePct < 35) p.warnSoft else p.accentSoft, fg = if (tidePct < 35) p.warn else p.accentStrong)
                                             Box(
                                                 modifier = Modifier
                                                     .size(30.dp)

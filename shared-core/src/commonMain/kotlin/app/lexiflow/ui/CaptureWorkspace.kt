@@ -418,7 +418,7 @@ fun CaptureWorkspace(
                                     Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                                         Text("可在图片上拖拽框选文字区域（不框选则识别整图）", fontSize = 11.sp, color = p.textSecondary)
                                         if (cropStart != null) {
-                                            Text("清除选区", fontSize = 11.sp, color = p.accentDeep, modifier = Modifier.clickable { cropStart = null; cropEnd = null })
+                                            Text("清除选区", fontSize = 11.sp, color = p.accentStrong, modifier = Modifier.clickable { cropStart = null; cropEnd = null })
                                         }
                                     }
                                     Box(
@@ -458,11 +458,11 @@ fun CaptureWorkspace(
                                     Text(if (isBusy) "正在识别图片文字..." else if (cropStart != null) "识别框选区域并筛选生词" else "识别全图并筛选 i+1 生词", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                                 }
                             } else {
-                                // Architectural Dashed Viewfinder Dropzone
+                                // Architectural Dashed Viewfinder Dropzone (expands cleanly with font_scale)
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(164.dp)
+                                        .heightIn(min = 168.dp)
                                         .clip(RoundedCornerShape(16.dp))
                                         .background(
                                             Brush.verticalGradient(
@@ -474,7 +474,7 @@ fun CaptureWorkspace(
                                         },
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Canvas(modifier = Modifier.fillMaxSize().padding(4.dp)) {
+                                    Canvas(modifier = Modifier.matchParentSize().padding(4.dp)) {
                                         drawRoundRect(
                                             color = p.accent.copy(alpha = 0.45f),
                                             style = Stroke(
@@ -484,17 +484,21 @@ fun CaptureWorkspace(
                                             cornerRadius = CornerRadius(14.dp.toPx(), 14.dp.toPx())
                                         )
                                     }
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center, modifier = Modifier.padding(16.dp)) {
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center,
+                                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 22.dp)
+                                    ) {
                                         Box(
                                             modifier = Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(p.accentSoft),
                                             contentAlignment = Alignment.Center
                                         ) {
-                                            Icon(TideIcons.Camera, null, tint = p.accentDeep, modifier = Modifier.size(22.dp))
+                                            Icon(TideIcons.Camera, null, tint = p.accentStrong, modifier = Modifier.size(22.dp))
                                         }
                                         Spacer(Modifier.height(10.dp))
                                         Text("轻点拍照，或从剪贴板 / 相册导入英文图", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary, textAlign = TextAlign.Center)
-                                        Spacer(Modifier.height(3.dp))
-                                        Text("支持本地 RapidOCR 与 BYOK 视觉模型双引擎 · 可拖拽框选裁切", fontSize = 10.sp, color = p.textSecondary, textAlign = TextAlign.Center)
+                                        Spacer(Modifier.height(4.dp))
+                                        Text("支持本地 RapidOCR 与 BYOK 视觉模型双引擎 · 可拖拽框选裁切", fontSize = 11.sp, lineHeight = 16.sp, color = p.textSecondary, textAlign = TextAlign.Center)
                                     }
                                 }
                             }
@@ -502,7 +506,7 @@ fun CaptureWorkspace(
                             if (ocrText.isNotBlank()) {
                                 Surface(color = p.bgWell, shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, p.border)) {
                                     Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Text("识别原文 ($ocrEngine)", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = p.accentDeep)
+                                        Text("识别原文 ($ocrEngine)", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = p.accentStrong)
                                         Text(ocrText.take(360), fontSize = 12.sp, lineHeight = 18.sp, color = p.textPrimary)
                                     }
                                 }
@@ -566,7 +570,7 @@ fun CaptureWorkspace(
                                         TextButton(onClick = {
                                             repo.importCandidates(listOf(CaptureCandidate(entry.word, entry.lemma, entry.phonetic, entry.phoneticUk, entry.pos, entry.meaning, entry.meaningEn, entry.sentence, entry.sentenceZh, entry.etymology, entry.collocations, entry.synonyms, entry.examTags, entry.cefrLevel, sourceType = SourceTypes.MANUAL, sourceLabel = "词典速查")))
                                             onMutated("已将「${entry.word}」收录并同步云端", true)
-                                        }) { Text("+ 收录", fontSize = 12.sp, color = p.accentDeep) }
+                                        }) { Text("+ 收录", fontSize = 12.sp, color = p.accentStrong) }
                                     }
                                 }
                             }
@@ -600,15 +604,22 @@ fun CaptureWorkspace(
         }
 
         val rightContent: @Composable () -> Unit = {
-            TravertineCard(modifier = Modifier.fillMaxWidth().fillMaxHeight(), radius = 20.dp) {
-                Column(modifier = Modifier.padding(18.dp).fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            val fillHeight = !compact || candidates.isNotEmpty()
+            TravertineCard(
+                modifier = if (fillHeight) Modifier.fillMaxWidth().fillMaxHeight() else Modifier.fillMaxWidth(),
+                radius = 20.dp
+            ) {
+                Column(
+                    modifier = if (fillHeight) Modifier.padding(18.dp).fillMaxSize() else Modifier.padding(18.dp).fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text("智能筛选候选词 (${candidates.size})", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
                         if (candidates.isNotEmpty()) {
                             Text(
                                 if (selectedWords.size == candidates.size) "取消全选" else "全选",
                                 fontSize = 12.sp,
-                                color = p.accentDeep,
+                                color = p.accentStrong,
                                 modifier = Modifier.clickable {
                                     selectedWords = if (selectedWords.size == candidates.size) emptySet() else candidates.map { it.word }.toSet()
                                 }
@@ -616,8 +627,11 @@ fun CaptureWorkspace(
                         }
                     }
                     if (candidates.isEmpty()) {
-                        // Refined Quick-Try & Cross-App Share Guide Card (replaces stark empty box)
-                        Column(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        // Refined Quick-Try & Cross-App Share Guide Card (natural height so nothing clips on mobile)
+                        Column(
+                            modifier = if (fillHeight) Modifier.weight(1f).fillMaxWidth() else Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
                             Text("快捷体验与跨应用收词", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = p.textSecondary)
                             Surface(
                                 color = p.bgWell,
@@ -653,7 +667,7 @@ fun CaptureWorkspace(
                             ) {
                                 Row(modifier = Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Box(modifier = Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(p.accentSoft), contentAlignment = Alignment.Center) {
-                                        Icon(TideIcons.Play, null, tint = p.accentDeep, modifier = Modifier.size(17.dp))
+                                        Icon(TideIcons.Play, null, tint = p.accentStrong, modifier = Modifier.size(17.dp))
                                     }
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text("一键提取 TED 演讲精选热词", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
@@ -700,7 +714,7 @@ fun CaptureWorkspace(
                                             if (c.sentence.isNotBlank()) Text(c.sentence, fontSize = 11.sp, color = p.textSecondary, maxLines = 2)
                                         }
                                         IconButton(onClick = { bridge.speakText(c.word, "en-US", 1f, snap.serverUrl) }) {
-                                            Icon(TideIcons.Volume, null, tint = p.accentDeep, modifier = Modifier.size(16.dp))
+                                            Icon(TideIcons.Volume, null, tint = p.accentStrong, modifier = Modifier.size(16.dp))
                                         }
                                     }
                                 }
@@ -725,7 +739,11 @@ fun CaptureWorkspace(
         if (compact) {
             Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 leftContent()
-                Box(modifier = Modifier.height(if (candidates.isEmpty()) 238.dp else 340.dp)) { rightContent() }
+                if (candidates.isEmpty()) {
+                    rightContent()
+                } else {
+                    Box(modifier = Modifier.height(360.dp)) { rightContent() }
+                }
             }
         } else {
             Row(modifier = Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {

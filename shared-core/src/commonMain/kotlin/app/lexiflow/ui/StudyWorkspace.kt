@@ -35,12 +35,12 @@ import app.lexiflow.sync.TideVaultRepository
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private enum class StudyModeItem(val key: String, val label: String) {
-    CARD("card", "语境闪卡"),
-    CLOZE("cloze", "原句完形"),
-    DICTATION("dictation", "盲听听写"),
-    SHADOWING("shadowing", "跟读对比"),
-    STORY("story", "短文串联")
+private enum class StudyModeItem(val key: String, val label: String, val shortLabel: String) {
+    CARD("card", "语境闪卡", "闪卡"),
+    CLOZE("cloze", "原句完形", "完形"),
+    DICTATION("dictation", "盲听听写", "听写"),
+    SHADOWING("shadowing", "跟读对比", "跟读"),
+    STORY("story", "短文串联", "短文")
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -61,6 +61,7 @@ fun StudyWorkspace(
     val currentCard = dueCards.firstOrNull()
 
     var studyMode by remember { mutableStateOf(StudyModeItem.CARD) }
+    var showMobilePrefs by remember { mutableStateOf(false) }
     var enOnly by remember { mutableStateOf(false) }
     var accent by remember { mutableStateOf("en-US") }
     var rate by remember { mutableStateOf(1.0f) }
@@ -130,30 +131,93 @@ fun StudyWorkspace(
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 14.dp)
     ) {
-        // Unified compact Studio Toolbar
-        TravertineCard(radius = 16.dp, elevation = 1.dp) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+        // Unified Studio Toolbar (pinned at top so scrolled cards never clip controls behind header)
+        if (compact) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(
-                    modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     StudyModeItem.entries.forEach { m ->
+                        val selected = studyMode == m
+                        val bg by animateColorAsState(if (selected) p.accentDeep else p.bgSubtle.copy(alpha = 0.72f), tween(180))
+                        val fg by animateColorAsState(if (selected) Color.White else p.textPrimary, tween(180))
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(34.dp)
+                                .tideSpringClickable(pressScale = 0.93f) { studyMode = m }
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(bg),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                m.shortLabel,
+                                fontSize = 12.sp,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                color = fg,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                    val prefsActive = showMobilePrefs || enOnly || pomoRunning
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .tideSpringClickable(pressScale = 0.90f) { showMobilePrefs = !showMobilePrefs }
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (prefsActive) p.accentSoft else p.bgSubtle.copy(alpha = 0.72f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(TideIcons.Timer, "音频与番茄钟", tint = if (prefsActive) p.accentStrong else p.textSecondary, modifier = Modifier.size(16.dp))
+                    }
+                }
+                AnimatedVisibility(
+                    visible = showMobilePrefs,
+                    enter = expandVertically(tween(200)) + fadeIn(tween(180)),
+                    exit = shrinkVertically(tween(160)) + fadeOut(tween(140))
+                ) {
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        SectionPillChip(label = if (enOnly) "全英 ON" else "全英沉浸", selected = enOnly, onClick = { enOnly = !enOnly })
+                        SectionPillChip(label = if (accent == "en-US") "美音 US" else "英音 UK", selected = false, onClick = { accent = if (accent == "en-US") "en-GB" else "en-US" })
+                        SectionPillChip(label = "语速 ${rate}x", selected = false, onClick = { rate = if (rate < 1.1f) 1.25f else 0.85f })
                         SectionPillChip(
-                            label = m.label,
-                            selected = studyMode == m,
-                            onClick = { studyMode = m }
+                            label = "${(pomoSec / 60).toString().padStart(2, '0')}:${(pomoSec % 60).toString().padStart(2, '0')}",
+                            selected = pomoRunning,
+                            onClick = { pomoRunning = !pomoRunning }
                         )
                     }
                 }
-                if (!compact) {
+            }
+        } else {
+            TravertineCard(radius = 16.dp, elevation = 1.dp) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        StudyModeItem.entries.forEach { m ->
+                            SectionPillChip(
+                                label = m.label,
+                                selected = studyMode == m,
+                                onClick = { studyMode = m }
+                            )
+                        }
+                    }
                     Spacer(Modifier.width(12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         SectionPillChip(
@@ -194,115 +258,100 @@ fun StudyWorkspace(
             }
         }
 
-        // Compact mobile controls row
-        if (compact) {
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                SectionPillChip(label = if (enOnly) "全英 ON" else "全英沉浸", selected = enOnly, onClick = { enOnly = !enOnly })
-                SectionPillChip(label = if (accent == "en-US") "美音 US" else "英音 UK", selected = false, onClick = { accent = if (accent == "en-US") "en-GB" else "en-US" })
-                SectionPillChip(label = "语速 ${rate}x", selected = false, onClick = { rate = if (rate < 1.1f) 1.25f else 0.85f })
-                SectionPillChip(
-                    label = "${(pomoSec / 60).toString().padStart(2, '0')}:${(pomoSec % 60).toString().padStart(2, '0')}",
-                    selected = pomoRunning,
-                    onClick = { pomoRunning = !pomoRunning }
-                )
-            }
-        }
-
-        // Story Weaver mode
-        if (studyMode == StudyModeItem.STORY) {
-            TravertineCard(modifier = Modifier.fillMaxWidth(), radius = 24.dp) {
-                Column(modifier = Modifier.fillMaxWidth().padding(28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Row(horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                        Column {
-                            Text("短文串联 · 语境织锦", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = p.textPrimary, fontFamily = FontFamily.Serif)
-                            Text("把队列前 6 个待复习词汇融合成一篇流畅的微短文，一次沉浸记忆", fontSize = 12.sp, color = p.textSecondary)
-                        }
-                        Button(
-                            enabled = !storyBusy && dueCards.isNotEmpty(),
-                            onClick = {
-                                val batch = (if (dueCards.isNotEmpty()) dueCards else activeCards).take(6)
-                                val words = batch.map { it.word }
-                                storyBusy = true
-                                scope.launch {
-                                    storyText = if (snap.byok.apiKey.isNotBlank() && snap.byok.baseUrl.isNotBlank()) {
-                                        runCatching {
-                                            KtorSyncClient(snap.serverUrl).aiChat(
-                                                snap.byok,
-                                                "Write a vivid, serene 90-word English paragraph naturally using these words: ${words.joinToString(", ")}. Wrap each target word with [brackets]."
-                                            )
-                                        }.getOrElse {
+        // Scrollable middle stage
+        Column(
+            modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            if (studyMode == StudyModeItem.STORY) {
+                TravertineCard(modifier = Modifier.fillMaxWidth(), radius = 24.dp) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(if (compact) 20.dp else 28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Row(horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("短文串联 · 语境织锦", fontSize = if (compact) 18.sp else 20.sp, fontWeight = FontWeight.Bold, color = p.textPrimary, fontFamily = FontFamily.Serif)
+                                Text("把队列前 6 个待复习词汇融合成一篇流畅的微短文，一次沉浸记忆", fontSize = 12.sp, color = p.textSecondary)
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Button(
+                                enabled = !storyBusy && dueCards.isNotEmpty(),
+                                onClick = {
+                                    val batch = (if (dueCards.isNotEmpty()) dueCards else activeCards).take(6)
+                                    val words = batch.map { it.word }
+                                    storyBusy = true
+                                    scope.launch {
+                                        storyText = if (snap.byok.apiKey.isNotBlank() && snap.byok.baseUrl.isNotBlank()) {
+                                            runCatching {
+                                                KtorSyncClient(snap.serverUrl).aiChat(
+                                                    snap.byok,
+                                                    "Write a vivid, serene 90-word English paragraph naturally using these words: ${words.joinToString(", ")}. Wrap each target word with [brackets]."
+                                                )
+                                            }.getOrElse {
+                                                buildOfflineStory(words)
+                                            }
+                                        } else {
                                             buildOfflineStory(words)
                                         }
-                                    } else {
-                                        buildOfflineStory(words)
+                                        storyBusy = false
                                     }
-                                    storyBusy = false
-                                }
-                            },
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = p.accentDeep, contentColor = Color.White)
-                        ) {
-                            Icon(TideIcons.Sparkles, null, modifier = Modifier.size(15.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(if (storyBusy) "编织中..." else "生成今日短文", fontSize = 12.sp)
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = p.accentDeep, contentColor = Color.White),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                            ) {
+                                Icon(TideIcons.Sparkles, null, modifier = Modifier.size(15.dp))
+                                Spacer(Modifier.width(5.dp))
+                                Text(if (storyBusy) "编织中..." else "生成短文", fontSize = 12.sp, maxLines = 1)
+                            }
                         }
-                    }
 
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        (if (dueCards.isNotEmpty()) dueCards else activeCards).take(6).forEach {
-                            AccentBadge("${it.word} · ${it.meaning.take(8)}")
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            (if (dueCards.isNotEmpty()) dueCards else activeCards).take(6).forEach {
+                                AccentBadge("${it.word} · ${it.meaning.take(8)}")
+                            }
                         }
-                    }
 
-                    if (storyText.isNotBlank()) {
-                        Surface(color = p.bgWell, shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, p.border)) {
-                            Column(modifier = Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Text(storyText, fontSize = 16.sp, lineHeight = 28.sp, color = p.textPrimary, fontFamily = FontFamily.Serif)
-                                TextButton(onClick = { bridge.speakText(storyText.replace("[", "").replace("]", ""), accent, rate, snap.serverUrl) }) {
-                                    Icon(TideIcons.Volume, null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("朗读整篇短文")
+                        if (storyText.isNotBlank()) {
+                            Surface(color = p.bgWell, shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, p.border)) {
+                                Column(modifier = Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Text(storyText, fontSize = 16.sp, lineHeight = 28.sp, color = p.textPrimary, fontFamily = FontFamily.Serif)
+                                    TextButton(onClick = { bridge.speakText(storyText.replace("[", "").replace("]", ""), accent, rate, snap.serverUrl) }) {
+                                        Icon(TideIcons.Volume, null, tint = p.accentStrong, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("朗读整篇短文", color = p.accentStrong)
+                                    }
                                 }
                             }
                         }
                     }
                 }
-            }
-            return@Column
-        }
-
-        // Empty Queue Architectural Celebration State
-        if (currentCard == null) {
-            TravertineCard(modifier = Modifier.fillMaxWidth(), radius = 26.dp) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(48.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    ArchTideGaugeCanvas(tidePercent = 100, modifier = Modifier.size(88.dp))
-                    Text("今日潮汐队列已全部巩固", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = p.textPrimary, fontFamily = FontFamily.Serif)
-                    Text("所有到期词条都已稳固写入长期记忆曲线，你可以继续采集新词或提前复习。", fontSize = 13.sp, color = p.textSecondary, textAlign = TextAlign.Center)
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(
-                            onClick = onGoCapture,
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = p.accentDeep, contentColor = Color.White)
-                        ) { Text("前往智能采集") }
-                        OutlinedButton(
-                            onClick = {
-                                val n = repo.pullAheadDueCards(5)
-                                onMutated(if (n > 0) "已拉取 $n 个词条提前进入复习队列" else "暂无更多可提前复习的词条", n > 0)
-                            },
-                            shape = RoundedCornerShape(12.dp)
-                        ) { Text("提前复习 5 词") }
+            } else if (currentCard == null) {
+                TravertineCard(modifier = Modifier.fillMaxWidth(), radius = 26.dp) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(if (compact) 28.dp else 48.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        ArchTideGaugeCanvas(tidePercent = 100, modifier = Modifier.size(88.dp))
+                        Text("今日潮汐队列已全部巩固", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = p.textPrimary, fontFamily = FontFamily.Serif)
+                        Text("所有到期词条都已稳固写入长期记忆曲线，你可以继续采集新词或提前复习。", fontSize = 13.sp, color = p.textSecondary, textAlign = TextAlign.Center)
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Button(
+                                onClick = onGoCapture,
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = p.accentDeep, contentColor = Color.White)
+                            ) { Text("前往智能采集") }
+                            OutlinedButton(
+                                onClick = {
+                                    val n = repo.pullAheadDueCards(5)
+                                    onMutated(if (n > 0) "已拉取 $n 个词条提前进入复习队列" else "暂无更多可提前复习的词条", n > 0)
+                                },
+                                shape = RoundedCornerShape(12.dp)
+                            ) { Text("提前复习 5 词") }
+                        }
                     }
                 }
-            }
-            return@Column
-        }
+            } else {
+        if (false) return@Column
 
         val isNewCard = currentCard.reps == 0 || currentCard.fsrsState == "new"
         val retentionPct = (FsrsEngine.retrievability(currentCard, System.currentTimeMillis()) * 100).toInt()
@@ -321,8 +370,16 @@ fun StudyWorkspace(
         ) { _ ->
         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
             TravertineCard(
-                modifier = Modifier.widthIn(max = 780.dp).fillMaxWidth().animateContentSize(spring(stiffness = Spring.StiffnessMediumLow)),
-                radius = 26.dp,
+                modifier = Modifier
+                    .widthIn(max = 780.dp)
+                    .fillMaxWidth()
+                    .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow))
+                    .let { mod ->
+                        if (!effectiveReveal && studyMode == StudyModeItem.CARD && !isNewCard) {
+                            mod.clickable { revealed = true }
+                        } else mod
+                    },
+                radius = 24.dp,
                 elevation = 4.dp
             ) {
                 // Architectural Mist-Blue Top Accent Crest Line
@@ -332,14 +389,14 @@ fun StudyWorkspace(
                         .height(3.5.dp)
                         .background(
                             Brush.horizontalGradient(
-                                colors = listOf(p.accent.copy(alpha = 0.25f), p.accentDeep, p.accent.copy(alpha = 0.45f))
+                                colors = listOf(p.accent.copy(alpha = 0.25f), p.accentStrong.copy(alpha = 0.85f), p.accent.copy(alpha = 0.35f))
                             )
                         )
                 )
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = if (compact) 20.dp else 38.dp, vertical = if (compact) 22.dp else 30.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = if (compact) 18.dp else 38.dp, vertical = if (compact) 14.dp else 24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    verticalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 14.dp)
                 ) {
                     // Card Metadata Header
                     Row(
@@ -352,7 +409,7 @@ fun StudyWorkspace(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            AccentBadge(currentCard.cefrLevel, tint = p.accentSoft, fg = p.accentDeep)
+                            AccentBadge(currentCard.cefrLevel, tint = p.accentSoft, fg = p.accentStrong)
                             if (currentCard.sourceLabel.isNotBlank() && !compact) {
                                 AccentBadge(currentCard.sourceLabel, tint = p.bgSubtle.copy(alpha = 0.7f), fg = p.textSecondary)
                             }
@@ -405,8 +462,8 @@ fun StudyWorkspace(
                     val hideWord = (studyMode == StudyModeItem.CLOZE || studyMode == StudyModeItem.DICTATION) && !effectiveReveal
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.padding(vertical = 8.dp)
+                        verticalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 8.dp),
+                        modifier = Modifier.padding(vertical = if (compact) 2.dp else 6.dp)
                     ) {
                         if (hideWord) {
                             if (studyMode == StudyModeItem.DICTATION) {
@@ -452,7 +509,7 @@ fun StudyWorkspace(
                         } else {
                             Text(
                                 text = currentCard.word,
-                                fontSize = if (compact) 36.sp else 46.sp,
+                                fontSize = if (compact) 32.sp else 44.sp,
                                 fontWeight = FontWeight.Bold,
                                 fontFamily = FontFamily.Serif,
                                 color = p.textPrimary,
@@ -460,7 +517,7 @@ fun StudyWorkspace(
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                 if (currentCard.phonetic.isNotBlank()) {
-                                    Text(currentCard.phonetic, fontSize = 14.sp, fontFamily = FontFamily.Monospace, color = p.textSecondary)
+                                    Text(currentCard.phonetic, fontSize = 14.sp, fontFamily = FontFamily.SansSerif, color = p.textSecondary)
                                 }
                                 if (currentCard.pos.isNotBlank()) {
                                     AccentBadge(currentCard.pos, tint = p.bgSubtle, fg = p.textSecondary)
@@ -487,7 +544,7 @@ fun StudyWorkspace(
                                             .background(p.accentSoft),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Icon(TideIcons.Volume, null, tint = p.accentDeep, modifier = Modifier.size(16.dp))
+                                        Icon(TideIcons.Volume, null, tint = p.accentStrong, modifier = Modifier.size(16.dp))
                                     }
                                 }
                             }
@@ -539,25 +596,25 @@ fun StudyWorkspace(
                                 .background(p.bgWell)
                                 .border(1.dp, p.border.copy(alpha = 0.7f), RoundedCornerShape(14.dp))
                         ) {
-                            Box(modifier = Modifier.width(4.dp).heightIn(min = 76.dp).fillMaxHeight().background(p.accent))
-                            Column(modifier = Modifier.padding(16.dp).weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Box(modifier = Modifier.width(4.dp).heightIn(min = if (compact) 60.dp else 74.dp).fillMaxHeight().background(p.accent))
+                            Column(modifier = Modifier.padding(if (compact) 12.dp else 16.dp).weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 Text(
-                                    text = buildHighlightedSentence(maskedSentence, currentCard.word, p.accentSoft, p.accentDeep),
-                                    fontSize = 15.sp,
-                                    lineHeight = 23.sp,
+                                    text = buildHighlightedSentence(maskedSentence, currentCard.word, p.accentSoft, p.accentStrong),
+                                    fontSize = if (compact) 14.sp else 15.sp,
+                                    lineHeight = if (compact) 20.sp else 23.sp,
                                     color = p.textPrimary
                                 )
                                 if (!enOnly && (effectiveReveal || (isNewCard && newStep == 0)) && currentCard.sentenceZh.isNotBlank()) {
-                                    Text(currentCard.sentenceZh, fontSize = 12.sp, color = p.textSecondary)
+                                    Text(currentCard.sentenceZh, fontSize = 12.sp, lineHeight = 17.sp, color = p.textSecondary)
                                 }
                                 TextButton(
                                     onClick = { triggerSpeak(currentCard.sentence) },
                                     contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
                                     modifier = Modifier.height(26.dp)
                                 ) {
-                                    Icon(TideIcons.Play, null, modifier = Modifier.size(12.dp), tint = p.accentDeep)
+                                    Icon(TideIcons.Play, null, modifier = Modifier.size(12.dp), tint = p.accentStrong)
                                     Spacer(Modifier.width(4.dp))
-                                    Text("朗读原句", fontSize = 11.sp, color = p.accentDeep)
+                                    Text("朗读原句", fontSize = 11.sp, color = p.accentStrong)
                                 }
                             }
                         }
@@ -575,15 +632,8 @@ fun StudyWorkspace(
                         }
                     }
 
-                    // 3-Step New Word Flow OR Standard Reveal & FSRS-5 Stepped Rating Bar
-                    if (studyMode == StudyModeItem.CARD && isNewCard && newStep == 0 && !revealed) {
-                        Button(
-                            onClick = { newStep = 1 },
-                            modifier = Modifier.fillMaxWidth().height(48.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = p.accentDeep, contentColor = Color.White)
-                        ) { Text("记住了语境，进入词义速测 (2/3)", fontWeight = FontWeight.SemiBold, maxLines = 1) }
-                    } else if (studyMode == StudyModeItem.CARD && isNewCard && newStep == 1 && !revealed) {
+                    // In-card Step-1 MCQ quiz (stays inside scroll card); desktop also renders primary CTA & rating dock inside card
+                    if (studyMode == StudyModeItem.CARD && isNewCard && newStep == 1 && !revealed) {
                         Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("速测：请选出「${currentCard.word}」最贴切的中文释义", fontSize = 12.sp, color = p.textSecondary, fontWeight = FontWeight.Medium)
                             mcqOptions.forEachIndexed { idx, (optText, isCorrect) ->
@@ -610,24 +660,88 @@ fun StudyWorkspace(
                                 Text("跳过速测，直接记忆评分 →", fontSize = 12.sp, color = p.textSecondary)
                             }
                         }
-                    } else if (effectiveReveal) {
-                        Spacer(Modifier.height(2.dp))
-                        val ratings = if (compact) {
-                            listOf(
-                                Triple(1, "1 退潮", p.warn),
-                                Triple(2, "2 吃力", Color(0xFF8A7968)),
-                                Triple(3, "3 涨潮", p.accent),
-                                Triple(4, "4 满潮", p.accentDeep)
-                            )
-                        } else {
-                            listOf(
+                    } else if (!compact) {
+                        if (studyMode == StudyModeItem.CARD && isNewCard && newStep == 0 && !revealed) {
+                            Button(
+                                onClick = { newStep = 1 },
+                                modifier = Modifier.fillMaxWidth().height(46.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = p.accentDeep, contentColor = Color.White)
+                            ) { Text("记住了语境，进入词义速测 (2/3)", fontWeight = FontWeight.SemiBold, maxLines = 1) }
+                        } else if (effectiveReveal) {
+                            Spacer(Modifier.height(2.dp))
+                            val ratings = listOf(
                                 Triple(1, "遗忘退潮", p.warn),
-                                Triple(2, "印象吃力", Color(0xFF8A7968)),
+                                Triple(2, "印象吃力", if (p.isDark) Color(0xFF6E6256) else Color(0xFF8A7968)),
                                 Triple(3, "稳固涨潮", p.accent),
                                 Triple(4, "轻盈满潮", p.accentDeep)
                             )
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                ratings.forEach { (grade, label, color) ->
+                                    val ivl = FsrsEngine.formatInterval(FsrsEngine.previewIntervalDays(currentCard, grade))
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .tideSpringClickable(pressScale = 0.92f) {
+                                                val msg = repo.rateCard(
+                                                    currentCard,
+                                                    grade,
+                                                    mode = studyMode.key,
+                                                    elapsedMs = (System.currentTimeMillis() - cardOpenedAt).coerceAtLeast(100L)
+                                                )
+                                                onMutated(msg ?: "已完成「${currentCard.word}」FSRS-5 调度", true)
+                                            }
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(color)
+                                            .padding(vertical = 12.dp, horizontal = 4.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Text("$grade · $label", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1)
+                                        Text(ivl, color = Color.White.copy(alpha = 0.88f), fontSize = 10.sp, maxLines = 1)
+                                    }
+                                }
+                            }
+                        } else {
+                            Button(
+                                onClick = { revealed = true },
+                                modifier = Modifier.fillMaxWidth().height(46.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = p.accentDeep, contentColor = Color.White)
+                            ) {
+                                Text("显示释义与 FSRS-5 潮汐评分", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            }
                         }
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp)) {
+                    }
+                }
+            }
+        }
+        }
+            }
+        }
+
+        // Sticky Mobile Action Dock (always visible on first screen above bottom navigation, zero scrolling needed!)
+        if (compact && studyMode != StudyModeItem.STORY && currentCard != null) {
+            val isNewCard = currentCard.reps == 0 || currentCard.fsrsState == "new"
+            val effectiveReveal = revealed || (studyMode == StudyModeItem.CARD && isNewCard && newStep >= 2)
+            val showMcqInCard = studyMode == StudyModeItem.CARD && isNewCard && newStep == 1 && !revealed
+            if (!showMcqInCard) {
+                Box(modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp)) {
+                    if (studyMode == StudyModeItem.CARD && isNewCard && newStep == 0 && !revealed) {
+                        Button(
+                            onClick = { newStep = 1 },
+                            modifier = Modifier.fillMaxWidth().height(46.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = p.accentDeep, contentColor = Color.White)
+                        ) { Text("记住了语境，进入词义速测 (2/3)", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1) }
+                    } else if (effectiveReveal) {
+                        val ratings = listOf(
+                            Triple(1, "1 退潮", p.warn),
+                            Triple(2, "2 吃力", if (p.isDark) Color(0xFF6E6256) else Color(0xFF8A7968)),
+                            Triple(3, "3 涨潮", p.accent),
+                            Triple(4, "4 满潮", p.accentDeep)
+                        )
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             ratings.forEach { (grade, label, color) ->
                                 val ivl = FsrsEngine.formatInterval(FsrsEngine.previewIntervalDays(currentCard, grade))
                                 Column(
@@ -644,28 +758,27 @@ fun StudyWorkspace(
                                         }
                                         .clip(RoundedCornerShape(14.dp))
                                         .background(color)
-                                        .padding(vertical = 12.dp, horizontal = 4.dp),
+                                        .padding(vertical = 10.dp, horizontal = 2.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(2.dp)
                                 ) {
-                                    Text(if (compact) label else "$grade · $label", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = if (compact) 12.sp else 13.sp, maxLines = 1)
-                                    Text(ivl, color = Color.White.copy(alpha = 0.85f), fontSize = 10.sp, maxLines = 1)
+                                    Text(label, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1)
+                                    Text(ivl, color = Color.White.copy(alpha = 0.88f), fontSize = 10.sp, maxLines = 1)
                                 }
                             }
                         }
                     } else {
                         Button(
                             onClick = { revealed = true },
-                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                            modifier = Modifier.fillMaxWidth().height(46.dp),
                             shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = p.accentDeep, contentColor = Color.White)
                         ) {
-                            Text("显示释义与 FSRS-5 潮汐评分", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            Text("显示释义与 FSRS-5 潮汐评分", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1)
                         }
                     }
                 }
             }
-        }
         }
     }
 }

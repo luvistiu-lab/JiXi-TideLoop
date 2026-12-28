@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.lexiflow.core.*
@@ -76,7 +77,7 @@ fun VaultAnalyticsWorkspace(
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     KpiStatCard("平均保持率", "$avgRet%", p.success, Modifier.weight(1f))
-                    KpiStatCard("稳固掌握", "$mastered", p.accentDeep, Modifier.weight(1f))
+                    KpiStatCard("稳固掌握", "$mastered", p.accentStrong, Modifier.weight(1f))
                 }
             }
         } else {
@@ -84,19 +85,46 @@ fun VaultAnalyticsWorkspace(
                 KpiStatCard("词库总词", "${activeCards.size}", p.textPrimary, Modifier.weight(1f))
                 KpiStatCard("当前待复习", "$dueCount", p.warn, Modifier.weight(1f))
                 KpiStatCard("平均保持率", "$avgRet%", p.success, Modifier.weight(1f))
-                KpiStatCard("稳固掌握", "$mastered", p.accentDeep, Modifier.weight(1f))
+                KpiStatCard("稳固掌握", "$mastered", p.accentStrong, Modifier.weight(1f))
             }
         }
 
         // Sub-tab Bar & Anki Export
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Row(
-                modifier = if (compact) Modifier.weight(1f).horizontalScroll(rememberScrollState()) else Modifier,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                SectionPillChip("生词本管理", selected = subTab == "vault", onClick = { subTab = "vault" })
-                SectionPillChip("权威词书 (${books.size}本)", selected = subTab == "books", onClick = { subTab = "books" })
-                SectionPillChip("记忆曲线看板", selected = subTab == "analytics", onClick = { subTab = "analytics" })
+            if (compact) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(
+                        "vault" to "生词本",
+                        "books" to "词书 (${books.size})",
+                        "analytics" to "记忆曲线"
+                    ).forEach { (k, lbl) ->
+                        val sel = subTab == k
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .tideSpringClickable(pressScale = 0.94f) { subTab = k }
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (sel) p.accentDeep else p.bgSubtle.copy(alpha = 0.65f))
+                                .padding(vertical = 8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                lbl,
+                                color = if (sel) Color.White else p.textPrimary,
+                                fontSize = 12.sp,
+                                fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Medium,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    SectionPillChip("生词本管理", selected = subTab == "vault", onClick = { subTab = "vault" })
+                    SectionPillChip("权威词书 (${books.size}本)", selected = subTab == "books", onClick = { subTab = "books" })
+                    SectionPillChip("记忆曲线看板", selected = subTab == "analytics", onClick = { subTab = "analytics" })
+                }
             }
             if (!compact) {
                 OutlinedButton(
@@ -180,16 +208,22 @@ fun VaultAnalyticsWorkspace(
                     items(filtered, key = { it.id }) { c ->
                         TravertineCard(radius = 14.dp, elevation = 1.dp) {
                             Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Text(c.word, fontWeight = FontWeight.Bold, fontSize = 17.sp, fontFamily = FontFamily.Serif, color = p.textPrimary, maxLines = 1)
-                                        if (!compact && c.phonetic.isNotBlank()) Text(c.phonetic, fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = p.textSecondary, maxLines = 1)
-                                        AccentBadge(c.cefrLevel, tint = p.accentSoft, fg = p.accentDeep)
+                                        if (!compact && c.phonetic.isNotBlank()) Text(c.phonetic, fontSize = 11.sp, fontFamily = FontFamily.SansSerif, color = p.textSecondary, maxLines = 1)
+                                        AccentBadge(c.cefrLevel, tint = p.accentSoft, fg = p.accentStrong)
+                                        if (!compact) AccentBadge(c.sourceLabel.ifBlank { c.sourceType }.take(12), tint = p.bgWell, fg = p.textSecondary)
                                     }
-                                    if (compact && c.phonetic.isNotBlank()) {
-                                        Text(c.phonetic, fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = p.textSecondary, maxLines = 1)
+                                    if (compact) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            if (c.phonetic.isNotBlank()) {
+                                                Text(c.phonetic, fontSize = 11.sp, fontFamily = FontFamily.SansSerif, color = p.textSecondary, maxLines = 1)
+                                            }
+                                            AccentBadge(c.sourceLabel.ifBlank { c.sourceType }.take(10), tint = p.bgWell, fg = p.textSecondary)
+                                        }
                                     }
-                                    Text("${c.meaning} · 来源：${c.sourceLabel.ifBlank { c.sourceType }}", fontSize = 12.sp, color = p.textSecondary, maxLines = 1)
+                                    Text(c.meaning, fontSize = 12.sp, color = p.textPrimary.copy(alpha = 0.88f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                                     if (!compact) AccentBadge("S=${"%.1f".format(c.stability)}d", tint = p.bgWell, fg = p.textSecondary)
@@ -218,7 +252,7 @@ fun VaultAnalyticsWorkspace(
                                 TravertineCard(modifier = Modifier.weight(1f), radius = 18.dp) {
                                     Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                            AccentBadge(book.cefrRange.ifBlank { book.targetExam }, tint = p.accentSoft, fg = p.accentDeep)
+                                            AccentBadge(book.cefrRange.ifBlank { book.targetExam }, tint = p.accentSoft, fg = p.accentStrong)
                                             Text("${book.words.size.coerceAtLeast(book.count)} 词", fontSize = 11.sp, color = p.textSecondary)
                                         }
                                         Text(book.title, fontSize = 16.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, color = p.textPrimary)

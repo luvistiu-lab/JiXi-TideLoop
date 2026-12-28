@@ -143,7 +143,7 @@ fun AssessmentWorkspace(
                         TravertineCard(modifier = Modifier.widthIn(max = 700.dp).fillMaxWidth(), radius = 24.dp, elevation = 3.dp) {
                             Column(modifier = Modifier.fillMaxWidth().padding(28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                    AccentBadge("CAT 自适应测评 · 第 ${answered.size + 1} / $targetCount 题", tint = p.accentSoft, fg = p.accentDeep)
+                                    AccentBadge("CAT 自适应测评 · 第 ${answered.size + 1} / $targetCount 题", tint = p.accentSoft, fg = p.accentStrong)
                                     Text("难度参考 ${q.cefr} · θ=${"%.2f".format(thetaEst)}", fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = p.textSecondary)
                                 }
                                 LinearProgressIndicator(
@@ -190,7 +190,7 @@ fun AssessmentWorkspace(
                                                     modifier = Modifier.size(26.dp).clip(RoundedCornerShape(8.dp)).background(p.accentSoft),
                                                     contentAlignment = Alignment.Center
                                                 ) {
-                                                    Text(('A' + idx).toString(), fontWeight = FontWeight.Bold, fontSize = 12.sp, color = p.accentDeep)
+                                                    Text(('A' + idx).toString(), fontWeight = FontWeight.Bold, fontSize = 12.sp, color = p.accentStrong)
                                                 }
                                                 Text(optText, fontSize = 14.sp, color = p.textPrimary)
                                             }
@@ -213,7 +213,7 @@ fun AssessmentWorkspace(
                 val summaryPane: @Composable () -> Unit = {
                     TravertineCard(modifier = Modifier.fillMaxWidth(), radius = 24.dp) {
                         Column(modifier = Modifier.padding(26.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                            AccentBadge("2PL-IRT 自适应能力模型", tint = p.accentSoft, fg = p.accentDeep)
+                            AccentBadge("2PL-IRT 自适应能力模型", tint = p.accentSoft, fg = p.accentStrong)
                             Text("精准测绘你的 CEFR 等级与词汇边界", fontSize = 22.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, color = p.textPrimary)
                             Text(
                                 "系统依据每道题作答实时估算能力值 θ 并最大化费雪信息量选题，同时评估词汇广度、语境推理、听力辨音、拼写精度与学术深度五个维度，结果直接驱动 i+1 智慧选词引擎。",
@@ -225,7 +225,7 @@ fun AssessmentWorkspace(
                                 Row(modifier = Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceAround) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                         Text("当前等级", fontSize = 11.sp, color = p.textSecondary)
-                                        Text(snap.profile.cefrLevel, fontSize = 24.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, color = p.accentDeep)
+                                        Text(snap.profile.cefrLevel, fontSize = 24.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, color = p.accentStrong)
                                     }
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                         Text("估算词汇量", fontSize = 11.sp, color = p.textSecondary)

@@ -15,6 +15,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.lexiflow.core.*
@@ -67,7 +68,7 @@ fun SyncSettingsWorkspace(
                         fg = if (snap.accessToken.isNotBlank()) p.success else p.textSecondary
                     )
                 }
-                TideOutlinedField(serverUrl, { serverUrl = it }, "同步服务器地址（手机真机填电脑局域网 IP:8787）", Modifier.fillMaxWidth())
+                TideOutlinedField(serverUrl, { serverUrl = it }, "同步服务器地址", Modifier.fillMaxWidth(), placeholder = "例如 http://10.55.88.213:8787")
                 if (bridge.shortPlatformTag == "Android" && (serverUrl.contains("127.0.0.1") || serverUrl.contains("localhost"))) {
                     Surface(
                         color = p.warnSoft,
@@ -90,7 +91,7 @@ fun SyncSettingsWorkspace(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     TideOutlinedField(username, { username = it }, "用户名", Modifier.weight(1f))
-                    TideOutlinedField(password, { password = it }, "密码", Modifier.weight(1f))
+                    TideOutlinedField(password, { password = it }, "密码", Modifier.weight(1f), isPassword = true)
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = {
@@ -129,7 +130,7 @@ fun SyncSettingsWorkspace(
                         Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text("局域网多端直连地址（Android/手机浏览器填入即可同步）", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
                             lanUrls.forEach { u ->
-                                Text(u, fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = p.accentDeep)
+                                Text(u, fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = p.accentStrong)
                             }
                         }
                     }
@@ -152,7 +153,7 @@ fun SyncSettingsWorkspace(
                         Surface(
                             color = if (sel) p.accentSoft else p.bgWell,
                             shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, if (sel) p.accentDeep else p.border),
+                            border = BorderStroke(1.dp, if (sel) p.accent else p.border),
                             modifier = Modifier.weight(1f).clickable {
                                 repo.updateDiscipline { it.copy(contract = k) }
                                 onMutated("已切换自律契约：$title", true)
@@ -169,13 +170,15 @@ fun SyncSettingsWorkspace(
                     OutlinedButton(
                         onClick = { val (_, msg) = repo.buyShopItem("heal"); onMutated(msg, true) },
                         modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(10.dp)
-                    ) { Text("涨潮补给 +40% (60币)", fontSize = 11.sp) }
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+                    ) { Text("涨潮 +40% · 60币", fontSize = 11.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
                     OutlinedButton(
                         onClick = { val (_, msg) = repo.buyShopItem("shield"); onMutated(msg, true) },
                         modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(10.dp)
-                    ) { Text("保护盾 x${snap.discipline.shields} (100币)", fontSize = 11.sp) }
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+                    ) { Text("护盾 x${snap.discipline.shields} · 100币", fontSize = 11.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
                 }
                 HorizontalDivider(color = p.border)
                 Text("建筑色板主题", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = p.textSecondary)
@@ -197,9 +200,14 @@ fun SyncSettingsWorkspace(
                 Text("BYOK 视觉 / 对话大模型（可选）", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
                 Text("本地 RapidOCR 已默认启用；填写 OpenAI 兼容多模态 Key 后可增强复杂截图识别与 AI 短文编织。", fontSize = 11.sp, color = p.textSecondary)
                 TideOutlinedField(byokBase, { byokBase = it }, "Base URL（如 https://api.openai.com/v1）", Modifier.fillMaxWidth())
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    TideOutlinedField(byokKey, { byokKey = it }, "API Key", Modifier.weight(1.2f))
-                    TideOutlinedField(byokModel, { byokModel = it }, "Model", Modifier.weight(0.8f))
+                if (compact) {
+                    TideOutlinedField(byokKey, { byokKey = it }, "API Key", Modifier.fillMaxWidth(), isPassword = true)
+                    TideOutlinedField(byokModel, { byokModel = it }, "Model", Modifier.fillMaxWidth())
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        TideOutlinedField(byokKey, { byokKey = it }, "API Key", Modifier.weight(1.2f), isPassword = true)
+                        TideOutlinedField(byokModel, { byokModel = it }, "Model", Modifier.weight(0.8f))
+                    }
                 }
                 Button(
                     onClick = {
@@ -217,9 +225,14 @@ fun SyncSettingsWorkspace(
         TravertineCard(modifier = Modifier.fillMaxWidth(), radius = 20.dp) {
             Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("免服务器私人云备份 (GitHub Gist / WebDAV)", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TideOutlinedField(gistToken, { gistToken = it }, "GitHub PAT (gist)", Modifier.weight(1f))
-                    TideOutlinedField(gistId, { gistId = it }, "Gist ID (可留空)", Modifier.weight(0.7f))
+                if (compact) {
+                    TideOutlinedField(gistToken, { gistToken = it }, "GitHub PAT (gist)", Modifier.fillMaxWidth(), isPassword = true)
+                    TideOutlinedField(gistId, { gistId = it }, "Gist ID (可留空)", Modifier.fillMaxWidth())
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TideOutlinedField(gistToken, { gistToken = it }, "GitHub PAT (gist)", Modifier.weight(1f), isPassword = true)
+                        TideOutlinedField(gistId, { gistId = it }, "Gist ID (可留空)", Modifier.weight(0.7f))
+                    }
                 }
                 OutlinedButton(
                     enabled = !busy && gistToken.isNotBlank(),
@@ -242,7 +255,7 @@ fun SyncSettingsWorkspace(
                 TideOutlinedField(davUrl, { davUrl = it }, "WebDAV 地址（如坚果云）", Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TideOutlinedField(davUser, { davUser = it }, "账号邮箱", Modifier.weight(1f))
-                    TideOutlinedField(davPass, { davPass = it }, "应用密码", Modifier.weight(1f))
+                    TideOutlinedField(davPass, { davPass = it }, "应用密码", Modifier.weight(1f), isPassword = true)
                 }
                 OutlinedButton(
                     enabled = !busy && davUrl.isNotBlank(),

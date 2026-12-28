@@ -27,12 +27,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.view.WindowCompat
 import app.lexiflow.sync.TideVaultRepository
 import app.lexiflow.ui.CapturedInputPayload
 import app.lexiflow.ui.TideLoopApp
@@ -167,27 +170,45 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                 }
             }
 
-            val barPal = tidePaletteFor(repo.snapshot.discipline.theme)
+            var activeTheme by remember { mutableStateOf(repo.snapshot.discipline.theme) }
+            val barPal = tidePaletteFor(activeTheme)
             SideEffect {
-                val style = if (barPal.isDark) {
-                    SystemBarStyle.dark(AColor.TRANSPARENT)
+                val statusArgb = barPal.bgCanvas.toArgb()
+                val navArgb = barPal.bgRail.toArgb()
+                val statusStyle = if (barPal.isDark) {
+                    SystemBarStyle.dark(statusArgb)
                 } else {
-                    SystemBarStyle.light(AColor.TRANSPARENT, AColor.TRANSPARENT)
+                    SystemBarStyle.light(statusArgb, statusArgb)
                 }
-                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+                val navStyle = if (barPal.isDark) {
+                    SystemBarStyle.dark(navArgb)
+                } else {
+                    SystemBarStyle.light(navArgb, navArgb)
+                }
+                enableEdgeToEdge(statusBarStyle = statusStyle, navigationBarStyle = navStyle)
+                @Suppress("DEPRECATION")
+                window.statusBarColor = statusArgb
+                @Suppress("DEPRECATION")
+                window.navigationBarColor = navArgb
+                val controller = WindowCompat.getInsetsController(window, window.decorView)
+                controller.isAppearanceLightStatusBars = !barPal.isDark
+                controller.isAppearanceLightNavigationBars = !barPal.isDark
             }
 
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(barPal.bgCanvas)
-                    .systemBarsPadding()
+                    .statusBarsPadding()
+                    .background(barPal.bgRail)
+                    .navigationBarsPadding()
                     .imePadding()
             ) {
                 TideLoopApp(
                     repo = repo,
                     bridge = bridge,
-                    decodeBitmap = { bytes -> runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap() }.getOrNull() }
+                    decodeBitmap = { bytes -> runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap() }.getOrNull() },
+                    onThemeChanged = { activeTheme = it }
                 )
             }
         }

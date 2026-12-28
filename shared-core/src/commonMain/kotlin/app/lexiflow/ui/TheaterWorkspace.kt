@@ -96,7 +96,7 @@ fun TheaterWorkspace(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 allMedia.forEach { m ->
-                    SectionPillChip(m.title.take(18), selected = m.id == current?.id, onClick = { onSelectMedia(m.id) })
+                    SectionPillChip(m.title, selected = m.id == current?.id, onClick = { onSelectMedia(m.id) }, modifier = Modifier.widthIn(max = 220.dp))
                 }
             }
         } else {
@@ -115,7 +115,7 @@ fun TheaterWorkspace(
                             ) {
                                 Column(modifier = Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                                        AccentBadge(m.sourceType.uppercase(), tint = p.bgCard, fg = p.accentDeep)
+                                        AccentBadge(m.sourceType.uppercase(), tint = p.bgCard, fg = p.accentStrong)
                                         Text(m.cefrAvg, fontSize = 10.sp, fontFamily = FontFamily.Monospace, color = p.textSecondary)
                                     }
                                     Text(m.title, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary, maxLines = 2)
@@ -146,53 +146,113 @@ fun TheaterWorkspace(
                                 }
                             }
                         }
-                        Row(
-                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            listOf("en" to "纯英沉浸", "bilingual" to "双语对照", "mask" to "译文遮罩").forEach { (k, lbl) ->
-                                SectionPillChip(lbl, selected = displayMode == k, onClick = { displayMode = k })
+                        val triggerExtract = {
+                            extracting = true
+                            scope.launch {
+                                runCatching {
+                                    val res = KtorSyncClient(snap.serverUrl).captureExtract(
+                                        TextCaptureReq(
+                                            title = current.title,
+                                            rawText = current.segments.joinToString(" ") { it.en },
+                                            sourceType = current.sourceType,
+                                            userCefr = snap.profile.cefrLevel,
+                                            targetExam = snap.profile.targetExam,
+                                            knownWords = snap.profile.knownWords,
+                                            existingWords = vaultWords.toList(),
+                                            filterMode = "i1"
+                                        )
+                                    )
+                                    extracted = res.candidates
+                                    onMutated("已筛选出 ${res.candidates.size} 个适合 ${snap.profile.cefrLevel} 的重点词", false)
+                                }.onFailure { onMutated("提词失败：${it.message}", false) }
+                                extracting = false
                             }
-                            SectionPillChip(
-                                label = "全文朗读",
-                                selected = false,
-                                onClick = {
-                                    bridge.speakText(current.segments.joinToString(" ") { it.en }.take(400), "en-US", 1f, snap.serverUrl)
-                                }
-                            )
-                            Button(
-                                enabled = !extracting,
-                                onClick = {
-                                    extracting = true
-                                    scope.launch {
-                                        runCatching {
-                                            val res = KtorSyncClient(snap.serverUrl).captureExtract(
-                                                TextCaptureReq(
-                                                    title = current.title,
-                                                    rawText = current.segments.joinToString(" ") { it.en },
-                                                    sourceType = current.sourceType,
-                                                    userCefr = snap.profile.cefrLevel,
-                                                    targetExam = snap.profile.targetExam,
-                                                    knownWords = snap.profile.knownWords,
-                                                    existingWords = vaultWords.toList(),
-                                                    filterMode = "i1"
-                                                )
-                                            )
-                                            extracted = res.candidates
-                                            onMutated("已筛选出 ${res.candidates.size} 个适合 ${snap.profile.cefrLevel} 的重点词", false)
-                                        }.onFailure { onMutated("提词失败：${it.message}", false) }
-                                        extracting = false
+                        }
+                        if (compact) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    listOf("en" to "纯英沉浸", "bilingual" to "双语对照", "mask" to "译文遮罩").forEach { (k, lbl) ->
+                                        val sel = displayMode == k
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .tideSpringClickable(pressScale = 0.94f) { displayMode = k }
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(if (sel) p.accentDeep else p.bgSubtle.copy(alpha = 0.65f))
+                                                .padding(vertical = 8.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(lbl, fontSize = 12.sp, fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Medium, color = if (sel) Color.White else p.textPrimary, maxLines = 1, softWrap = false)
+                                        }
                                     }
-                                },
-                                shape = RoundedCornerShape(10.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = p.accentDeep, contentColor = Color.White),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                modifier = Modifier.height(32.dp)
+                                }
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            bridge.speakText(current.segments.joinToString(" ") { it.en }.take(400), "en-US", 1f, snap.serverUrl)
+                                        },
+                                        modifier = Modifier.weight(1f).height(36.dp),
+                                        shape = RoundedCornerShape(10.dp),
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                                    ) {
+                                        Icon(TideIcons.Play, null, tint = p.accentStrong, modifier = Modifier.size(13.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("全文朗读", fontSize = 12.sp, color = p.textPrimary, maxLines = 1)
+                                    }
+                                    Button(
+                                        enabled = !extracting,
+                                        onClick = { triggerExtract() },
+                                        modifier = Modifier.weight(1f).height(36.dp),
+                                        shape = RoundedCornerShape(10.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = p.accentDeep, contentColor = Color.White),
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                                    ) {
+                                        Icon(TideIcons.Sparkles, null, modifier = Modifier.size(13.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(if (extracting) "分析中..." else "智能提词", fontSize = 12.sp, maxLines = 1)
+                                    }
+                                    if (!current.sourceUrl.isBlank()) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(36.dp)
+                                                .tideSpringClickable(pressScale = 0.90f) { bridge.openExternalUrl(current.sourceUrl) }
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(p.bgWell),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(TideIcons.Link, "打开原视频", tint = p.accentStrong, modifier = Modifier.size(16.dp))
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(TideIcons.Sparkles, null, modifier = Modifier.size(13.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text(if (extracting) "分析中..." else "智能提词", fontSize = 11.sp)
+                                listOf("en" to "纯英沉浸", "bilingual" to "双语对照", "mask" to "译文遮罩").forEach { (k, lbl) ->
+                                    SectionPillChip(lbl, selected = displayMode == k, onClick = { displayMode = k })
+                                }
+                                SectionPillChip(
+                                    label = "全文朗读",
+                                    selected = false,
+                                    onClick = {
+                                        bridge.speakText(current.segments.joinToString(" ") { it.en }.take(400), "en-US", 1f, snap.serverUrl)
+                                    }
+                                )
+                                Button(
+                                    enabled = !extracting,
+                                    onClick = { triggerExtract() },
+                                    shape = RoundedCornerShape(10.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = p.accentDeep, contentColor = Color.White),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                    modifier = Modifier.height(32.dp)
+                                ) {
+                                    Icon(TideIcons.Sparkles, null, modifier = Modifier.size(13.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(if (extracting) "分析中..." else "智能提词", fontSize = 11.sp)
+                                }
                             }
                         }
                     }
@@ -219,7 +279,7 @@ fun TheaterWorkspace(
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Text(w, fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, color = p.textPrimary)
                                     lookupInfo?.phonetic?.takeIf { it.isNotBlank() }?.let {
-                                        Text(it, fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = p.textSecondary)
+                                        Text(it, fontSize = 12.sp, fontFamily = FontFamily.SansSerif, color = p.textSecondary)
                                     }
                                     lookupInfo?.cefrLevel?.let { AccentBadge(it) }
                                 }
